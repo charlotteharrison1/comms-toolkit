@@ -112,6 +112,7 @@ $('align').onchange = e => set({ align: e.target.value }); $('ink').onchange = e
 $('part').onchange = e => pick(+e.target.value); $('unpick').onclick = () => pick(-1);
 const remove = () => { change(picked, { gone: true }); state.spec = { ...state.spec, elements: state.spec.elements.filter(e => !e.gone) }; pick(-1); };
 $('remove').onclick = () => { if (busy()) return; const before = state.spec; if (part().kind === 'text' && before.elements.filter(e => e.kind === 'text').length < 2) return say('An invite needs some words on it.', 'bad'); say(''); keep(); remove(); edited(); check(before); };
+$('zap').onclick = () => $('remove').click();
 $('addwords').onclick = () => {
   if (busy()) return; keep(); state.spec = { ...state.spec, elements: [...state.spec.elements, { kind: 'text', x: 100, y: SIZES[state.spec.size] * .45, w: 800, h: 60, rotate: 0, colour: 'white', opacity: 1, radius: 0, text: 'Your words', size: 50, weight: 'bold', font: 'same', align: 'left', valign: 'top', svg: '', photo: '', fit: 'cover', mine: true }] };
   edited(); pick(state.spec.elements.length - 1); $('words2').focus(); $('words2').select();
@@ -140,7 +141,7 @@ const under = ([px, py]) => shown.items.findLast(e => {
 })?.at ?? -1;
 let drag = null;
 $('preview').parentElement.onpointerdown = ev => {
-  if (!state.spec || editing || busy() || ev.button) return;
+  if (!state.spec || editing || busy() || ev.button || ev.target === $('zap')) return;
   if (ev.pointerType !== 'mouse' && !$('picked').contains(ev.target)) return;   // a tap picks when it's finished: see onclick
   const start = at(ev), onBox = $('picked').contains(ev.target), hit = onBox ? picked : under(start), was = picked === hit;
   if (document.activeElement === $('words2')) $('words2').blur();
@@ -172,6 +173,7 @@ $('preview').parentElement.onpointerup = ev => {
 $('preview').parentElement.onpointercancel = () => { if (drag?.moved) edited(); drag = null; };
 $('picked').onkeydown = ev => {
   const move = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[ev.key]; if (ev.key === 'Escape') return pick(-1);
+  if (['Delete', 'Backspace'].includes(ev.key) && ev.target === $('picked')) { ev.preventDefault(); return $('remove').click(); }
   if (!move || !part() || busy()) return; ev.preventDefault(); if (!ev.repeat) keep(); own(picked); change(picked, { x: part().x + move[0], y: part().y + move[1] }); edited();
 };
 
