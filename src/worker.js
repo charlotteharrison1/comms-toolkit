@@ -132,7 +132,7 @@ async function makeInvite(b, env) {
   const extra = (Array.isArray(b.newPhotos) ? b.newPhotos : []).filter(isId).slice(0, 3), logo = isId(b.logo) ? b.logo : null;
   const shown = (b.spec?.elements || []).map(e => e.photo).filter(isId), look = changing ? extra : photos.map(p => p.id);
   if (!changing && ownPhotos && !photos.length) throw new Oops(400, 'Please add at least one photo, or choose to generate a graphic.');
-  if (!changing && !ownPhotos && !idea && !b.picture?.auto) throw new Oops(400, 'Please describe the graphic you’d like, or choose “Leave it up to me”.');
+  if (!changing && !ownPhotos && !idea && !b.picture?.auto) throw new Oops(400, 'Please describe the graphic you’d like, or choose “Choose a graphic for me”.');
   const brief = { today: when({ date: new Date().toISOString().slice(0, 10) }), main_picture: ownPhotos ? 'their photos' : { graphic: b.picture?.auto || !idea ? 'your own idea' : idea }, decorations: b.decor?.on ? text(b.decor.idea, 500) || 'yes, your own idea' : 'none', size: { name: size, width: 1000, height: SIZES[size] }, logo: logo || 'none',
     colours: b.look?.auto ? 'choose for me' : { brand: b.look?.brand, accent: b.look?.accent, highlight: b.look?.highlight }, font: b.look?.font, feel: text(b.feel, 500), photos };
   const content = [{ type: 'text', text: `What they chose:\n${JSON.stringify(brief, null, 1)}\n\nTheir event, in their words:\n<event>\n${told}\n</event>` }, ...await seen(env, look, photos),
