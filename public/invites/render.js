@@ -44,7 +44,7 @@ function separate(texts) {
 export async function draw(spec, scale = 1) {
   const W = 1000, H = SIZES[spec.size], c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
   const x = c.getContext('2d', { willReadFrequently: true }), colours = palette(spec), hex = v => colours[v] || v, family = e => FONTS[e.font === 'same' || !e.font ? spec.font : e.font];
-  const items = spec.elements.map((e, at) => ({ ...e, at }));
+  const items = spec.elements.map((e, at) => ({ ...e, at, panel: '' }));
   const isText = e => e.kind === 'text';
   items.sort((a, b) => isText(a) - isText(b));                       // words always go on top, so nothing can cover a date
   for (const q of items.filter(e => e.kind === 'code' && !e.mine)) for (const t of items.filter(e => isText(e) && !e.mine)) {   // and words make room for a code, or it won't scan
@@ -65,16 +65,16 @@ export async function draw(spec, scale = 1) {
       e.top = e.y + (e.valign === 'middle' ? (e.h - tall) / 2 : e.valign === 'bottom' ? e.h - tall : 0); e.tall = tall; Object.assign(e, words);
       if (e.mine) { if (!e.rotate) e.y = Math.max(10, Math.min(e.y, H * k - tall - 10)); e.top = e.y; e.h = tall; }
       const wide = Math.max(20, ...e.lines.map(l => x.measureText(l).width)); e.box = [e.align === 'left' ? e.x : e.align === 'right' ? e.x + e.w - wide : e.x + (e.w - wide) / 2, e.top, wide, tall];
-      const lum = v => lumOf(rgb(hex(v))), behind = e.panel ? [lum(e.panel)] : look(c, scale, e);
+      const behind = look(c, scale, e), lum = v => lumOf(rgb(hex(v)));
       const worst = v => { const s = behind.map(b => contrast(lum(v), b)).sort((a, b) => a - b); return s[Math.floor(s.length * .15)] ?? 21; };
-      if (e.mine) e.hard = worst(e.colour) < 3;                      // their choice: we only say if it's hard to read
+      if (e.mine) { if (worst(e.colour) < 3) e.panel = contrast(lum(e.colour), lum('white')) > contrast(lum(e.colour), lum('dark')) ? 'white' : 'dark'; }   // their colour, with something behind it if it can't be read
       else if (worst(e.colour) < 3) {                                     // unreadable here, so use whichever of white or dark works, and a panel if neither does
         e.colour = worst('white') >= worst('dark') ? 'white' : 'dark';
         if (worst(e.colour) < 3) { e.panel = e.colour === 'white' ? 'dark' : 'white'; }
       }
     }
     x.save(); x.globalAlpha = e.opacity; x.translate(e.x + e.w / 2, e.y + e.h / 2); x.rotate(e.rotate * Math.PI / 180); x.translate(-e.x - e.w / 2, -e.y - e.h / 2);
-    if (e.panel) { x.globalAlpha = .92; x.fillStyle = hex(e.panel); x.beginPath(); x.roundRect(e.box[0] - 16, e.top - 10, e.box[2] + 32, e.tall + 20, 14); x.fill(); x.globalAlpha = e.opacity; }
+    if (e.panel) { x.globalAlpha = .82; x.fillStyle = hex(e.panel); x.beginPath(); x.roundRect(e.box[0] - 16, e.top - 10, e.box[2] + 32, e.tall + 20, 14); x.fill(); x.globalAlpha = e.opacity; }
     x.fillStyle = hex(e.colour);
     if (e.kind === 'text') { x.textAlign = e.align; x.textBaseline = 'alphabetic'; const at = e.align === 'left' ? e.x : e.align === 'right' ? e.x + e.w : e.x + e.w / 2; e.lines.forEach((l, i) => x.fillText(l, at, e.top + i * e.lh + e.lh / 2 + e.size * .35)); }
     if (e.kind === 'box') { x.beginPath(); x.roundRect(e.x, e.y, e.w, e.h, Math.min(e.radius, e.w / 2, e.h / 2)); x.fill(); }
