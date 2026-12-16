@@ -1,5 +1,5 @@
 import example, { OPENING } from './example.js';
-import { $, addPhotos, busy, copy, el, imprint, imprintBox, post, say, SCHEMES, send, signed, stamped, strip, thumb, work } from '/shared/ui.js';
+import { $, addPhotos, busy, copy, el, imprint, imprintBox, post, say, SCHEMES, send, signed, stamped, strip, thumb, toPreview, undoKey, work } from '/shared/ui.js';
 const KEY = 'wrapped-draft-3';
 const working = (message, job) => work(message, job, () => { $('screen').classList.remove('busy'); $('undo').disabled = !state.past.length; });
 const fresh = () => ({
@@ -41,7 +41,7 @@ function drawLook() {
   $('openon').checked = state.opening.on; $('openbox').hidden = !state.opening.on; $('openmake').hidden = !state.spec;
 }
 const styled = spec => ({ ...spec, ...(({ brand, accent, highlight, font, decor }) => ({ brand, accent, highlight, font, decor }))(state.look) });
-function restyle() { if (state.spec) state.spec = styled(state.spec); save(); drawLook(); show(viewing()); drawShare(); }
+function restyle() { if (state.spec) state.past = [...state.past, { spec: state.spec, changes: state.changes }].slice(-20); $('undo').disabled = !state.past.length; if (state.spec) state.spec = styled(state.spec); save(); drawLook(); show(viewing()); drawShare(); }
 $('look').addEventListener('change', e => { if (['brand', 'accent', 'highlight', 'font', 'decor'].includes(e.target.name)) { state.look[e.target.name] = e.target.value; restyle(); } });
 
 /* ---------- the opening: described in their words, drawn by the AI ---------- */
@@ -70,7 +70,7 @@ const frame = $('preview');
 let turn = 0;
 function show(at, opening) {                                                  // at: page to jump to; nothing plays the opening from the start
   const mine = ++turn;
-  frame.onload = () => { if (mine === turn) { frame.contentWindow.renderWrapped({ ...(state.spec || stamped(styled(example))), ...(opening && { intro: opening }) }, at === undefined ? {} : { skip: true, at }); frame.contentWindow.addEventListener('scroll', where, { passive: true }); } };
+  frame.onload = () => { if (mine === turn) { frame.contentWindow.renderWrapped({ ...(state.spec || stamped(styled(example))), ...(opening && { intro: opening }) }, at === undefined ? {} : { skip: true, at }); frame.contentWindow.addEventListener('scroll', where, { passive: true }); frame.contentWindow.addEventListener('keydown', undoKey); } };
   frame.src = '/preview?' + mine;
   $('label').textContent = state.spec ? 'Your Wrapped' : 'An example. Yours will appear here';
   where();
@@ -112,7 +112,7 @@ $('form').onsubmit = e => {
     const out = await ask({});
     state.log = []; state.changes = []; state.flagged = []; if (state.opening.on && state.opening.text === OPENING.text) out.spec.intro = OPENING.intro;   // they chose the example, so use it exactly
     take(out, null); state.past = []; editing = false;
-    save(); draw(); show();
+    save(); draw(); show(); toPreview();
   });
 };
 $('change').onsubmit = e => { e.preventDefault(); const wish = $('ask').value.trim(); if (wish) change(wish); };
@@ -128,12 +128,12 @@ function change(wish, shown = wish) {                                // shown: h
     newPhotos.length = 0; drawNew();
     const i = out.spec.scenes.findIndex((s, k) => JSON.stringify(s) !== JSON.stringify(before.spec.scenes[k]));
     const opened = out.spec.intro && JSON.stringify(out.spec.intro) !== JSON.stringify(before.spec.intro);
-    save(); draw(wish !== shown); show(opened ? undefined : i < 0 ? at ?? 0 : i + 1);
+    save(); draw(wish !== shown); show(opened ? undefined : i < 0 ? at ?? 0 : i + 1); toPreview();
   });
 }
 $('undo').onclick = () => {
   const last = state.past.pop(); if (!last) return;
-  const at = viewing(); Object.assign(state, last); state.spec = stamped(state.spec); readLook(); state.log.push({ text: 'Okay, that’s undone.' }); save(); draw(); show(at ?? 0);
+  const at = viewing(); Object.assign(state, last); state.spec = stamped(state.spec); readLook(); state.log.push({ text: 'Okay, that’s undone.' }); save(); draw(); show(at ?? 0); toPreview();
 };
 $('back').onclick = () => { editing = true; draw(); $('org').focus(); };
 

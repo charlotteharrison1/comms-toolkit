@@ -73,3 +73,18 @@ export function strip(x, words, { W, H, size, font, paper, ink }) {
   if (paper) { x.globalAlpha = 1; x.fillStyle = paper; x.fillRect(0, H - tall, W, tall); x.fillStyle = ink; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; lines.forEach((l, i) => x.fillText(l, pad, H - tall + size * .55 + (i + .98) * size * 1.3, W - 2 * pad)); }
   x.restore(); return tall;
 }
+
+/* ---------- phones: the preview and the controls don't fit on screen together ---------- */
+export const toPreview = () => { if (innerWidth <= 860) document.querySelector('.side').scrollIntoView({ behavior: 'smooth' }); };
+{
+  const see = el('button', { type: 'button', id: 'seeit', className: 'quiet', textContent: 'See it', onclick: toPreview });
+  $('publish').after(see); new IntersectionObserver(([e]) => see.classList.toggle('on', !e.isIntersecting), { threshold: .25 }).observe(document.querySelector('.side'));
+}
+
+/* ---------- Ctrl+Z, or Cmd+Z on a Mac. In the other boxes it takes back typing, as usual ---------- */
+export function undoKey(ev) {
+  if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'z' || document.querySelector('dialog[open]') || $('share').hidden) return;
+  const t = ev.target; if (t.matches?.('textarea, input:not([type=radio], [type=checkbox], [type=color], [type=file])') && t.id !== 'words2') return;
+  ev.preventDefault(); $('undo').click();
+}
+addEventListener('keydown', undoKey);

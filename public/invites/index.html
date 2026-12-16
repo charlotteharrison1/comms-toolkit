@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Make an event invite</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/shared/style.css">
@@ -50,15 +50,18 @@
     <div id="log" role="log"></div>
     <div class="facts"><strong>Please check these details</strong><p id="facts"></p>
       <details><summary>Correct them</summary><p class="hint">These are for the web page and the calendar button. They don’t change the words on the invite.</p>
-        <div id="correct"><label>Name<input name="name" maxlength="120"></label><label>Date<input type="date" name="date"></label><label>Starts<input type="time" name="start"></label><label>Ends<input type="time" name="end"></label><label>Place<input name="place" maxlength="200"></label><label>Link<input name="link" maxlength="300" inputmode="url"></label><label class="wide">Description on the web page<textarea name="summary" rows="3" maxlength="1300"></textarea></label></div></details></div>
+        <div id="correct"><label class="long">Name<input name="name" maxlength="120"></label><label class="long">Date<input type="date" name="date"></label><label>Starts<input type="time" name="start"></label><label>Ends<input type="time" name="end"></label><label class="long">Place<input name="place" maxlength="200"></label><label class="long">Link<input name="link" maxlength="300" inputmode="url"></label><label class="wide">Description on the web page<textarea name="summary" rows="3" maxlength="1300"></textarea></label></div></details></div>
     <div id="byhand">
       <p class="label">Change it yourself</p>
-      <p class="hint">Drag anything on the invite to move it, or click it to change it.</p>
+      <p class="hint" id="handhint">Drag anything on the invite to move it, or click it to change it.</p>
       <div class="row"><label class="part">Part <select id="part"></select></label><button type="button" class="quiet" id="addwords">Add words</button></div>
       <div id="tools" hidden>
         <label id="wordsbox">Words<textarea id="words2" rows="2" maxlength="1000"></textarea></label>
         <div class="row"><span class="with">Size <button type="button" class="quiet" id="smaller" aria-label="Smaller">−</button><button type="button" class="quiet" id="bigger" aria-label="Bigger">+</button></span>
-          <span class="with" id="inkbox">Colour <span id="inks"></span><input type="color" id="ink" aria-label="Another colour" title="Another colour"></span></div>
+          </div>
+        <div class="with" id="inkbox"><span id="inkname">Text colour</span> <span class="inks" id="inks"></span><input type="color" id="ink" aria-label="Another colour" title="Another colour"></div>
+        <p class="hint" id="hard" hidden>These words may be hard to read here. Try another text colour, or a colour behind them.</p>
+        <div class="with" id="panelbox"><span>Behind the words</span> <span class="inks" id="panels"></span><input type="color" id="panel" aria-label="Another colour behind the words" title="Another colour"></div>
         <div class="row" id="letters"><label>Lettering <select id="face"><option value="same">Same as the rest</option><option value="modern">Modern</option><option value="rounded">Rounded</option><option value="classic">Classic</option></select></label>
           <label>Thickness <select id="weight"><option value="regular">Regular</option><option value="bold">Bold</option><option value="heavy">Extra bold</option></select></label>
           <label>Line up <select id="align"><option value="left">Left</option><option value="center">Middle</option><option value="right">Right</option></select></label></div>

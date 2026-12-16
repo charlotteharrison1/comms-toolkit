@@ -1,6 +1,6 @@
 import example from './example.js';
 import { draw as paint, palette, SIZES } from './render.js';
-import { $, addPhotos, busy, copy, el, imprint, imprintBox, post, say, SCHEMES, send, signed, stamped, strip, thumb, work } from '/shared/ui.js';
+import { $, addPhotos, busy, copy, el, imprint, imprintBox, post, say, SCHEMES, send, signed, stamped, strip, thumb, toPreview, work } from '/shared/ui.js';
 const KEY = 'invite-draft-1';
 const fresh = () => ({
   told: '', exact: false, picture: { kind: '', idea: '', auto: false }, decor: { on: false, idea: '' }, size: 'poster', logo: null, photos: [], feel: '',
@@ -53,7 +53,7 @@ function drawLook() {
   document.querySelectorAll('#look [name=font]').forEach(i => i.checked = l.font === i.value);
 }
 const styled = spec => ({ ...spec, brand: state.look.brand, accent: state.look.accent, highlight: state.look.highlight, font: state.look.font });
-function restyle() { if (state.spec) state.spec = styled(state.spec); save(); drawLook(); show(); drawShare(); }
+function restyle() { if (state.spec) keep(); if (state.spec) state.spec = styled(state.spec); save(); drawLook(); show(); drawShare(); }
 $('look').addEventListener('change', e => { if (['brand', 'accent', 'highlight', 'font'].includes(e.target.name)) { state.look[e.target.name] = e.target.value; restyle(); } });
 
 /* ---------- preview ---------- */
@@ -77,6 +77,7 @@ function frame() {                                                   // the outl
   const H = SIZES[state.spec.size], s = $('picked').style, [l, t, bw, bh] = e.box, big = !e.rotate;   // a part that runs off the page is outlined only where it shows
   const x = big ? Math.max(8, l) : l, y = big ? Math.max(8, t) : t, w = big ? Math.max(20, Math.min(992, l + bw) - x) : bw, h = big ? Math.max(20, Math.min(H - 8, t + bh) - y) : bh;
   s.left = x / 10 + '%'; s.top = y / H * 100 + '%'; s.width = w / 10 + '%'; s.height = h / H * 100 + '%';
+  $('hard').hidden = !e.hard;
   s.transform = e.rotate ? `rotate(${e.rotate}deg)` : ''; s.transformOrigin = `${(e.x + e.w / 2 - x) / w * 100}% ${(e.y + e.h / 2 - y) / h * 100}%`;
 }
 
@@ -88,7 +89,7 @@ function own(i) {                                                    // fix it e
   const e = state.spec.elements[i], d = shown.items.find(n => n.at === i), k = shown.k; if (e.mine || !d) return;
   if (e.kind !== 'text') return change(i, { mine: true });
   const turn = e.rotate * Math.PI / 180, off = d.top + d.tall / 2 - (d.y + d.h / 2);   // it turns around its middle, which has just moved
-  change(i, { mine: true, x: d.x - Math.sin(turn) * off, w: d.w, y: (d.top + (Math.cos(turn) - 1) * off) / k, h: d.tall / k, size: d.size / k, colour: d.colour, valign: 'top' });
+  change(i, { mine: true, x: d.x - Math.sin(turn) * off, w: d.w, y: (d.top + (Math.cos(turn) - 1) * off) / k, h: d.tall / k, size: d.size / k, colour: d.colour, panel: d.panel || '', valign: 'top' });
 }
 function resize(i, by) {
   const e = state.spec.elements[i]; by = Math.max(by, 16 / (e.kind === 'text' ? e.size : Math.min(e.w, e.h))); by = Math.min(by, 600 / (e.kind === 'text' ? e.size : 1), 2900 / Math.max(e.w, e.h));
@@ -101,20 +102,25 @@ function pick(i) {
   $('tools').hidden = !e; frame(); if (!e) return;
   const words = e.kind === 'text'; $('wordsbox').hidden = $('letters').hidden = !words; $('inkbox').hidden = !['text', 'box', 'circle'].includes(e.kind);
   if (words) { if (document.activeElement !== $('words2')) $('words2').value = e.text; $('face').value = e.font; $('weight').value = e.weight; $('align').value = e.align; }
+  $('inkname').textContent = words ? 'Text colour' : 'Colour'; $('panelbox').hidden = !words;
   const inks = palette(state.spec), d = shown.items.find(n => n.at === i), used = e.mine ? e.colour : d?.colour || e.colour; $('ink').value = inks[used] || used;
-  $('inks').replaceChildren(...Object.entries(inks).map(([name, hex]) => { const b = el('button', { type: 'button', title: { main: 'Main colour', second: 'Second colour', highlight: 'Highlight', pale: 'Pale', dark: 'Dark', white: 'White' }[name], onclick: () => set({ colour: name }) }); b.ariaLabel = b.title; b.ariaPressed = used === name; b.style.background = hex; return b; }));
+  swatches($('inks'), used, Object.entries(inks), 'colour');
+  const back = e.mine ? e.panel || '' : d?.panel || ''; $('panel').value = inks[back] || back || '#ffffff'; swatches($('panels'), back, [['', ''], ...Object.entries(inks)], 'panel');
+}
+function swatches(box, used, options, key) {
+  box.replaceChildren(...options.map(([name, hex]) => { const b = el('button', { type: 'button', className: name ? '' : 'none', title: { main: 'Main colour', second: 'Second colour', highlight: 'Highlight', pale: 'Pale', dark: 'Dark', white: 'White', '': 'None' }[name], onclick: () => set({ [key]: name }) }); b.ariaLabel = b.title; b.ariaPressed = used === name; if (hex) b.style.background = hex; return b; }));
 }
 function set(to) { if (busy() || !part()) return; keep(); own(picked); change(picked, to); edited(); pick(picked); }
 const step = by => { if (busy() || !part()) return; keep(); own(picked); resize(picked, by); edited(); };
 $('bigger').onclick = () => step(1.1); $('smaller').onclick = () => step(1 / 1.1);
 $('face').onchange = e => set({ font: e.target.value }); $('weight').onchange = e => set({ weight: e.target.value });
-$('align').onchange = e => set({ align: e.target.value }); $('ink').onchange = e => set({ colour: e.target.value });
+$('align').onchange = e => set({ align: e.target.value }); $('ink').onchange = e => set({ colour: e.target.value }); $('panel').onchange = e => set({ panel: e.target.value });
 $('part').onchange = e => pick(+e.target.value); $('unpick').onclick = () => pick(-1);
 const remove = () => { change(picked, { gone: true }); state.spec = { ...state.spec, elements: state.spec.elements.filter(e => !e.gone) }; pick(-1); };
 $('remove').onclick = () => { if (busy()) return; const before = state.spec; if (part().kind === 'text' && before.elements.filter(e => e.kind === 'text').length < 2) return say('An invite needs some words on it.', 'bad'); say(''); keep(); remove(); edited(); check(before); };
 $('zap').onclick = () => $('remove').click();
 $('addwords').onclick = () => {
-  if (busy()) return; keep(); state.spec = { ...state.spec, elements: [...state.spec.elements, { kind: 'text', x: 100, y: SIZES[state.spec.size] * .45, w: 800, h: 60, rotate: 0, colour: 'white', opacity: 1, radius: 0, text: 'Your words', size: 50, weight: 'bold', font: 'same', align: 'left', valign: 'top', svg: '', photo: '', fit: 'cover', mine: true }] };
+  if (busy()) return; keep(); state.spec = { ...state.spec, elements: [...state.spec.elements, { kind: 'text', x: 100, y: SIZES[state.spec.size] * .45, w: 800, h: 60, rotate: 0, colour: 'white', opacity: 1, radius: 0, text: 'Your words', size: 50, weight: 'bold', font: 'same', align: 'left', valign: 'top', svg: '', photo: '', fit: 'cover', panel: '', mine: true }] };
   edited(); pick(state.spec.elements.length - 1); $('words2').focus(); $('words2').select();
 };
 let typing = null;                                                   // how it was before they started typing, so undo takes back the whole edit
@@ -177,6 +183,10 @@ $('picked').onkeydown = ev => {
   if (!move || !part() || busy()) return; ev.preventDefault(); if (!ev.repeat) keep(); own(picked); change(picked, { x: part().x + move[0], y: part().y + move[1] }); edited();
 };
 
+if (matchMedia('(pointer: coarse)').matches) $('handhint').textContent = 'Tap something on the invite to change it. Once it’s outlined, drag it to move it.';
+// iPhones slide the keyboard over the page, so lift the controls above it
+window.visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--keyboard', `${Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop)}px`));
+
 /* the details behind the calendar button and web page */
 const fillFacts = () => { $('facts').textContent = facts(); document.querySelectorAll('#correct [name]').forEach(i => { if (i !== document.activeElement) i.value = i.name === 'summary' ? state.spec.summary : state.spec.event[i.name]; }); };
 $('correct').addEventListener('change', ({ target: i }) => {
@@ -206,7 +216,7 @@ $('form').onsubmit = e => {
   if (state.picture.kind === 'photos' && !state.photos.length) return say('Please add at least one picture, or choose “Generate a graphic”.', 'bad');
   $('screen').classList.add('busy');
   working('Designing your invite. This can take a minute…', async () => {
-    const out = await ask({}); state.log = []; state.changes = []; state.checked = []; take(out); state.made = facts(); state.past = []; editing = false; save(); draw(); show();
+    const out = await ask({}); state.log = []; state.changes = []; state.checked = []; take(out); state.made = facts(); state.past = []; editing = false; save(); draw(); show(); toPreview();
   });
 };
 $('change').onsubmit = e => {
@@ -215,10 +225,10 @@ $('change').onsubmit = e => {
   working('Making your change…', async () => {
     const out = await ask({ spec: state.spec, size: state.spec.size, changes: [...state.changes, wish], newPhotos, viewing: picked < 0 ? '' : `${nameOf(state.spec.elements[picked])} (item ${picked + 1} in the list)` });
     state.past = [...state.past, before].slice(-20); state.changes = [...state.changes, wish]; state.log.push({ cls: 'me', text: wish }); take(out);
-    $('ask').value = ''; newPhotos.length = 0; drawNew(); save(); draw(); show();
+    $('ask').value = ''; newPhotos.length = 0; drawNew(); save(); draw(); show(); toPreview();
   });
 };
-$('undo').onclick = () => { const last = state.past.pop(); if (!last) return; adopt(last.spec); state.changes = last.changes; state.log.push({ text: 'Okay, that’s undone.' }); save(); draw(); show(); };
+$('undo').onclick = () => { const last = state.past.pop(); if (!last || drag) return; typing = null; $('words2').blur(); const was = picked; adopt(last.spec); picked = was; state.changes = last.changes; if (state.log.at(-1)?.text !== 'Okay, that’s undone.') state.log.push({ text: 'Okay, that’s undone.' }); save(); draw(); show(); toPreview(); };
 $('back').onclick = () => {                                          // starting again reads the description, so it has to know about details changed since
   if (state.exact && state.past.length) {                         // their exact words are now whatever the invite says
     state.told = $('told').value = state.spec.elements.filter(e => e.kind === 'text').sort((a, b) => a.y - b.y || a.x - b.x).map(e => e.text.replace(/\n/g, ' ')).join('\n'); state.changes = []; state.made = facts(); save();
