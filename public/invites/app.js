@@ -1,13 +1,17 @@
 import example from './example.js';
 import { draw as paint, SIZES } from './render.js';
 import { $, addPhotos, busy, copy, el, post, say, SCHEMES, send, thumb, work } from '/shared/ui.js';
-const KEY = 'invite-draft-1', FIELDS = ['name', 'date', 'start', 'end', 'place', 'link'];
+const KEY = 'invite-draft-1';
 const fresh = () => ({
-  event: { name: '', date: '', start: '', end: '', place: '', link: '' }, told: '', org: '', size: 'poster', logo: null, photos: [], feel: '',
-  look: { scheme: 'Plum', font: 'rounded' }, spec: null, past: [], changes: [], log: [], checked: [], page: null,
+  told: '', picture: { kind: '', idea: '', auto: false }, decor: { on: false, idea: '' }, size: 'poster', logo: null, photos: [], feel: '',
+  look: { scheme: 'Plum', font: 'rounded' }, spec: null, made: '', past: [], changes: [], log: [], checked: [], page: null,
 });
 let state;
-try { state = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { state = fresh(); }
+try {
+  const old = JSON.parse(localStorage.getItem(KEY)), e = old?.event; state = { ...fresh(), ...old };
+  // ponytail: drafts from before 16 Dec 2026 had a box for each detail. Put them in the one box; delete this in a few months.
+  if (e) { state.told = [e.name, e.date && `${e.date}${e.start && `, ${e.start}`}${e.end && ` to ${e.end}`}`, e.place, old.org && `Organised by ${old.org}`, e.link, old.told].filter(Boolean).join('\n'); state.picture.kind = old.photos?.length ? 'photos' : 'graphic'; state.picture.auto = !old.photos?.length; delete state.event; delete state.org; }
+} catch { state = fresh(); }
 const setScheme = name => { state.look.scheme = name; if (SCHEMES[name]) [state.look.brand, state.look.accent, state.look.highlight] = SCHEMES[name]; };
 if (!state.look.brand) setScheme(state.look.scheme);
 // ponytail: one draft per browser, like Wrapped; give drafts ids on the server if people need to share or switch between them.
@@ -15,8 +19,19 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } c
 const working = (message, job) => work(message, job, () => { $('screen').classList.remove('busy'); $('undo').disabled = !state.past.length; });
 
 /* ---------- the questions ---------- */
-for (const f of FIELDS) $(f).oninput = e => { state.event[f] = e.target.value; save(); };
-for (const f of ['told', 'org', 'feel']) { $(f).value = state[f]; $(f).oninput = e => { state[f] = e.target.value; save(); }; }
+// each choice opens only the questions that go with it
+function drawChoices() {
+  const p = state.picture, d = state.decor;
+  document.querySelectorAll('[name=picture]').forEach(r => r.checked = r.value === p.kind);
+  $('photobox').hidden = p.kind !== 'photos'; $('graphicbox').hidden = p.kind !== 'graphic'; $('decorbox').hidden = !d.on;
+  $('auto').checked = p.auto; $('idea').disabled = p.auto; $('idea').required = p.kind === 'graphic' && !p.auto; $('decor').checked = d.on;
+}
+document.querySelectorAll('[name=picture]').forEach(r => r.onchange = () => { state.picture.kind = r.value; save(); drawChoices(); });
+$('auto').onchange = e => { state.picture.auto = e.target.checked; save(); drawChoices(); };
+$('decor').onchange = e => { state.decor.on = e.target.checked; save(); drawChoices(); };
+$('idea').value = state.picture.idea; $('idea').oninput = e => { state.picture.idea = e.target.value; save(); };
+$('decoridea').value = state.decor.idea; $('decoridea').oninput = e => { state.decor.idea = e.target.value; save(); };
+for (const f of ['told', 'feel']) { $(f).value = state[f]; $(f).oninput = e => { state[f] = e.target.value; save(); }; }
 document.querySelectorAll('[name=size]').forEach(r => { r.checked = r.value === state.size; r.onchange = () => { state.size = r.value; save(); if (!state.spec) show(); }; });
 function drawPhotos() {
   $('photos').replaceChildren(...state.photos.map((p, i) => el('div', { className: 'labelled' }, thumb(p.id, () => { state.photos.splice(i, 1); save(); drawPhotos(); }),
@@ -66,9 +81,9 @@ $('preview').onclick = ev => {
 const newPhotos = [];
 const drawNew = () => $('newphotos').replaceChildren(...newPhotos.map((id, i) => thumb(id, () => { newPhotos.splice(i, 1); drawNew(); })));
 $('changephoto').onchange = e => addPhotos(e.target, newPhotos.length, 3, id => { newPhotos.push(id); drawNew(); });
-const ask = extra => post('/api/invite', { event: state.event, told: state.told, org: state.org, size: state.size, logo: state.logo, photos: state.photos, feel: state.feel, look: { ...state.look, auto: state.look.scheme === 'Choose for me' }, ...extra });
-function adopt(spec) {                                               // the AI may have changed the colours or the event's details, so keep the form in step
-  state.spec = spec; state.event = { ...spec.event }; picked = -1;
+const ask = extra => post('/api/invite', { told: state.told, picture: state.picture, decor: state.decor, size: state.size, logo: state.logo, photos: state.photos, feel: state.feel, look: { ...state.look, auto: state.look.scheme === 'Choose for me' }, ...extra });
+function adopt(spec) {                                               // the AI may have changed the colours, so keep the choices in step
+  state.spec = spec; picked = -1;
   const { brand, accent, highlight, font } = spec, match = Object.keys(SCHEMES).find(k => SCHEMES[k].join() === [brand, accent, highlight].join());
   state.look = { scheme: match || 'My own colours', brand, accent, highlight, font };
 }
@@ -79,9 +94,11 @@ function take(out) {
   if (out.unusedPhotos) state.log.push({ cls: 'check', text: 'Not all of your photos have been used. You can ask for them below.' });
 }
 $('form').onsubmit = e => {
-  e.preventDefault(); if (busy()) return; $('screen').classList.add('busy');
+  e.preventDefault(); if (busy()) return;
+  if (state.picture.kind === 'photos' && !state.photos.length) return say('Please add at least one picture, or choose “Generate a graphic”.', 'bad');
+  $('screen').classList.add('busy');
   working('Designing your invite. This can take a minute…', async () => {
-    const out = await ask({}); state.log = []; state.changes = []; state.checked = []; take(out); state.past = []; editing = false; save(); draw(); show();
+    const out = await ask({}); state.log = []; state.changes = []; state.checked = []; take(out); state.made = facts(); state.past = []; editing = false; save(); draw(); show();
   });
 };
 $('change').onsubmit = e => {
@@ -94,12 +111,16 @@ $('change').onsubmit = e => {
   });
 };
 $('undo').onclick = () => { const last = state.past.pop(); if (!last) return; adopt(last.spec); state.changes = last.changes; state.log.push({ text: 'Okay, that’s undone.' }); save(); draw(); show(); };
-$('back').onclick = () => { editing = true; draw(); $('name').focus(); };
+$('back').onclick = () => {                                          // starting again reads the description, so it has to know about details changed since
+  if (state.made && facts() !== state.made) { state.told = `${state.told.trim()}\n\nUpdate: it’s now ${facts()}.`; $('told').value = state.told; state.made = facts(); save(); }
+  editing = true; draw(); $('told').focus();
+};
 
 /* ---------- sharing ---------- */
 const address = () => `${location.origin}/i/${state.page.id}`, current = () => state.page?.sent === JSON.stringify(state.spec);
 const clock = t => { const [h, m] = t.split(':').map(Number); return h === 12 && !m ? '12 noon' : `${h % 12 || 12}${m ? '.' + String(m).padStart(2, '0') : ''}${h < 12 ? 'am' : 'pm'}`; };
 const when = e => `${new Date(e.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(',', '')}${e.start ? `, ${clock(e.start)}${e.end ? ` to ${clock(e.end)}` : ''}` : ''}`;
+const facts = () => `${state.spec.event.name}, ${when(state.spec.event)}, ${state.spec.event.place}`;
 const blob = (canvas, type = 'image/png') => new Promise(done => canvas.toBlob(done, type, .9));
 const saveFile = (file, name) => { const a = el('a', { href: URL.createObjectURL(file), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
 async function card() {                                              // the wide picture social media shows with the link
@@ -129,9 +150,8 @@ $('unpublish').onclick = () => { if (confirm('Take your page down? The link will
 let editing = !state.spec;
 function draw() {
   $('form').hidden = !editing; $('makeit').hidden = !editing; $('chat').hidden = editing; $('share').hidden = editing; $('privacy').hidden = !editing; $('look').open = editing; $('undo').disabled = !state.past.length;
-  for (const f of FIELDS) $(f).value = state.event[f];
-  if (state.spec) $('facts').textContent = `${when(state.spec.event)}, ${state.spec.event.place}`;
+  if (state.spec) $('facts').textContent = facts();
   $('log').replaceChildren(...state.log.slice(-12).map(m => el('p', { className: m.cls || '', textContent: m.text }))); $('log').scrollTop = $('log').scrollHeight;
-  drawPhotos(); drawLogo(); drawLook(); drawShare(); pick(picked);
+  drawChoices(); drawPhotos(); drawLogo(); drawLook(); drawShare(); pick(picked);
 }
 draw(); show();

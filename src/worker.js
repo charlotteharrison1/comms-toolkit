@@ -91,7 +91,7 @@ async function ask(env, { system, schema, content }, check) {
     console.log(`AI: ${env.MODEL}, ${u.prompt_tokens} tokens in, ${u.completion_tokens} out, $${u.cost ?? '?'}`);   // costs only, never what people wrote
     if (answer.choices[0].finish_reason === 'length') throw new Error('AI answer was cut short');
     return check(JSON.parse(answer.choices[0].message.content));
-  } catch (e) { console.error(e); throw new Oops(502, AI_DOWN); }
+  } catch (e) { if (e instanceof Oops) throw e; console.error(e); throw new Oops(502, AI_DOWN); }
 }
 
 /* ---------- a new Wrapped, or a change to one ---------- */
@@ -126,23 +126,27 @@ async function make(b, env) {
 /* ---------- a new event invite, or a change to one ---------- */
 async function makeInvite(b, env) {
   const changes = (Array.isArray(b.changes) ? b.changes : []).map(c => String(c).slice(0, 1000)).slice(-60), told = String(b.told || '').trim().slice(0, 6000);
-  const changing = !!b.spec && changes.length > 0, event = cleanEvent(b.event), size = SIZES[b.size] ? b.size : 'poster', org = text(b.org, 80);
-  if (!event.name) throw new Oops(400, 'Please tell us what the event is called.');
-  if (!event.date) throw new Oops(400, 'Please tell us the date.');
-  if (!event.place) throw new Oops(400, 'Please tell us where it is.');
-  const photos = (Array.isArray(b.photos) ? b.photos : []).filter(p => isId(p?.id)).slice(0, 4).map(p => ({ id: p.id, label: text(p.label, 200) }));
+  const changing = !!b.spec && changes.length > 0, size = SIZES[b.size] ? b.size : 'poster', ownPhotos = b.picture?.kind === 'photos', idea = text(b.picture?.idea, 1000);
+  if (!told) throw new Oops(400, 'Please describe your event.');
+  const photos = (ownPhotos && Array.isArray(b.photos) ? b.photos : []).filter(p => isId(p?.id)).slice(0, 4).map(p => ({ id: p.id, label: text(p.label, 200) }));
   const extra = (Array.isArray(b.newPhotos) ? b.newPhotos : []).filter(isId).slice(0, 3), logo = isId(b.logo) ? b.logo : null;
   const shown = (b.spec?.elements || []).map(e => e.photo).filter(isId), look = changing ? extra : photos.map(p => p.id);
-  const brief = { organisation: org, event, when: when(event), size: { name: size, width: 1000, height: SIZES[size] }, logo: logo || 'none',
+  if (!changing && ownPhotos && !photos.length) throw new Oops(400, 'Please add at least one photo, or choose to generate a graphic.');
+  if (!changing && !ownPhotos && !idea && !b.picture?.auto) throw new Oops(400, 'Please describe the graphic you’d like, or choose “Leave it up to me”.');
+  const brief = { today: when({ date: new Date().toISOString().slice(0, 10) }), main_picture: ownPhotos ? 'their photos' : { graphic: b.picture?.auto || !idea ? 'your own idea' : idea }, decorations: b.decor?.on ? text(b.decor.idea, 500) || 'yes, your own idea' : 'none', size: { name: size, width: 1000, height: SIZES[size] }, logo: logo || 'none',
     colours: b.look?.auto ? 'choose for me' : { brand: b.look?.brand, accent: b.look?.accent, highlight: b.look?.highlight }, font: b.look?.font, feel: text(b.feel, 500), photos };
-  const content = [{ type: 'text', text: `The event:\n${JSON.stringify(brief, null, 1)}\n\nAnything else they told us:\n<notes>\n${told || '(nothing)'}\n</notes>` }, ...await seen(env, look, photos),
+  const content = [{ type: 'text', text: `What they chose:\n${JSON.stringify(brief, null, 1)}\n\nTheir event, in their words:\n<event>\n${told}\n</event>` }, ...await seen(env, look, photos),
     { type: 'text', text: changing
       ? `Current invite:\n${JSON.stringify(b.spec)}\n\nEarlier change requests, already done:\n${JSON.stringify(changes.slice(0, -1))}\n${extra.length ? `\nNew photos added with this request: ${extra.join(', ')}\n` : ''}${b.viewing ? `\nThe part they have picked (what "this" means): ${text(b.viewing, 300)}\n` : ''}\nMake this change now:\n${changes.at(-1)}`
       : 'Design their invite.' }];
   const out = await ask(env, { system: INVITE_SYSTEM, schema: INVITE_SCHEMA, content },
-    a => ({ reply: a.reply, spec: cleanInvite(changing ? a : { ...a, event }, { org, size, allowed: [...photos.map(p => p.id), ...shown, ...extra, logo] }) }));
+    a => {
+      const e = cleanEvent(a.event), missing = [!e.name && 'what the event is', !e.date && 'the date', !e.place && 'where it is'].filter(Boolean);
+      if (missing.length) throw new Oops(400, `We couldn’t tell ${missing.join(' or ')}. Please add it ${changing ? 'to your request' : 'to your description'} and try again.`);
+      return { reply: a.reply, spec: cleanInvite(a, { size, allowed: [...photos.map(p => p.id), ...shown, ...extra, logo] }) };
+    });
   const used = new Set(out.spec.elements.map(e => e.photo));
-  return { spec: out.spec, reply: String(out.reply || 'Done.').slice(0, 600), checks: inviteChecks(out.spec, [org, told, ...photos.map(p => p.label), ...changes].join('\n')), unusedPhotos: look.filter(id => !used.has(id)).length };
+  return { spec: out.spec, reply: String(out.reply || 'Done.').slice(0, 600), checks: inviteChecks(out.spec, [told, ...photos.map(p => p.label), ...changes].join('\n')), unusedPhotos: look.filter(id => !used.has(id)).length };
 }
 
 /* ---------- share links. The key stays in the browser that published, so only it can change or remove the page ---------- */
@@ -158,7 +162,7 @@ async function publish(b, env) {
   const old = await owned(env, b), key = old ? old.key : crypto.randomUUID(), kind = b.kind || 'wrapped';
   let spec, id = b.id;
   try {
-    spec = kind === 'invite' ? cleanInvite(b.spec, { org: b.spec.org, size: b.spec.size, allowed: b.spec.elements.map(e => e.photo).filter(isId) })
+    spec = kind === 'invite' ? cleanInvite(b.spec, { size: b.spec.size, allowed: b.spec.elements.map(e => e.photo).filter(isId) })
       : clean(b.spec, { org: b.spec.org, logo: b.spec.logo, allowed: b.spec.scenes.flatMap(s => s.photos.map(p => p.id)).filter(isId) });
     if (kind === 'invite' && !isId(b.image)) throw new Error('no picture');
   } catch { throw new Oops(400, 'There’s nothing to publish yet.'); }

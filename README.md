@@ -6,7 +6,7 @@ The main page (`/`) lists the tools.
 
 **Wrapped** (`/wrapped/`): someone types in what they achieved this year, adds photos if they have them, picks colours, and gets a scroll-through year in review beside the form. They ask for changes in their own words, then share it.
 
-**Event invites** (`/invites/`): someone gives the name, date, time and place, and gets a designed poster or post. Sharing gives them a web page with an add-to-calendar button, and a picture to print.
+**Event invites** (`/invites/`): someone describes their event in one box, adds pictures or asks for a graphic, and gets a designed poster or post. The AI works out the date, time and place from what they wrote. Sharing gives them a web page with an add-to-calendar button, and a picture to print.
 
 ## Run it on your computer
 

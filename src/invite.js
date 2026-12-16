@@ -7,7 +7,7 @@ const INKS = ['main', 'second', 'highlight', 'pale', 'dark', 'white'];
 const num = { type: 'number' }, one = values => ({ type: 'string', enum: values });
 
 export const INVITE_SCHEMA = obj({
-  reply: str,
+  reply: str, org: str,
   event: obj({ name: str, date: str, start: str, end: str, place: str, link: str }), summary: str,
   brand: str, accent: str, highlight: str, font: one(FONTS), background: str,
   elements: list(obj({
@@ -23,8 +23,12 @@ You return a list of elements placed on a page 1000 units wide; the height is gi
 
 Facts
 - Use only what you are told. Never invent or change a date, time, place, price, name or promise. If something isn't given, leave it out.
-- The invite must show the event's name, when it is, and where it is. Copy the weekday, date and times from "when" exactly. Include other notes only if people need them to decide or to turn up, cut down to a few words.
-- event: return the details unchanged, unless a change request alters them; then update them (date YYYY-MM-DD, start and end HH:MM or empty) and the words on the invite together, with the right weekday.
+- They describe the event in their own words. Work out event from that: name, date (YYYY-MM-DD), start and end (24 hour HH:MM, or empty if not given), place, and link (only a web address they gave, or empty). org is who is organising it, if they say, or empty.
+- If they give no year, use the next time that date comes round after today. If the weekday and the date they give disagree, go by the date and number, and say so in reply. If it repeats or lasts several days, date is the first day, and the invite says the rest in words. If they correct themselves, the later words win.
+- If it has no title, name it plainly for what it is, such as "Coffee morning". If it is online, place is "Online".
+- If you can't tell the date or the place, or what the event is, do not guess: leave that field empty, return an empty elements list, and stop there.
+- The invite must show the event's name, when it is (with the right weekday), and where it is. Include other things only if people need them to decide or to turn up, cut down to a few words.
+- When a change request alters the details, update event and the words on the invite together.
 - summary: one or two plain sentences describing the event, for the web page that goes with the invite.
 - If the organisation is a council, stay neutral: no party or politician.
 
@@ -34,13 +38,16 @@ Design
 - Keep text at least 60 from every edge and at least 30 from other text. Shapes, photos and illustrations can run off the edges. Text blocks must never overlap each other, and nothing may be drawn over text. Line things up: use one or two left edges.
 - text: h must be big enough for every line (lines x size x 1.2). Text that doesn't fit is shrunk automatically, so leave room. Use \\n to choose line breaks in big titles. size is the letter height: 110-240 for a title, 44-80 for date and place. weight heavy for titles.
 - box (radius rounds its corners) and circle (w and h equal) are flat shapes. photo shows an uploaded photo by id: cover fills the space, contain shows all of it. Use every photo given. If there is a logo, place it once with contain, about 150-260 wide, on a white box if the background is dark or busy.
-- picture is your own illustration in svg: one complete <svg xmlns="http://www.w3.org/2000/svg" viewBox="..."> under 8000 characters whose viewBox has the same proportions as w and h. Flat, rounded, friendly shapes, colours that suit the scheme, transparent background, no words, no outlines, no animation, no filters, no links. Draw something recognisable for this event, carefully joined up. Most invites should have one good illustration unless a photo does that job.
+- picture is your own illustration in svg: one complete <svg xmlns="http://www.w3.org/2000/svg" viewBox="..."> under 8000 characters whose viewBox has the same proportions as w and h. Use it for the main graphic and for decorations. Flat, rounded, friendly shapes, colours that suit the scheme, transparent background, no words, no outlines, no animation, no filters, no links. Draw something recognisable, carefully joined up.
+- main_picture is what they chose. If it is their photos, the photos are the main picture: do not draw a main graphic as well. If it is a graphic, draw one large one: what they describe, with everything they mention in it, or your own idea for this event if they leave it to you.
+- decorations are little graphics apart from the main picture, such as bunting, leaves, stars or musical notes. If they want them, place 3 to 8 small ones (60 to 220 wide, or a thin strip along an edge) around the edges and gaps, clear of the text and the main picture. Use at most 3 different drawings, each under 1500 characters, and repeat them at different sizes and angles. If they describe what they want, draw that. If it says none, add no little drawings; plain flat shapes are still fine.
 - code is a square QR code of the booking link: only if there is a link, at least 170 wide, with a short text beside it such as "Scan to book".
 - colour is one of ${INKS.join(', ')}, or #rrggbb when you need something else. main, second and highlight come from the colour scheme, so prefer them: the person can then switch schemes. main and second are dark enough for white text. background is a colour too.
 - brand, accent, highlight: use the colours given exactly. If it says "choose for me", choose a distinctive scheme that suits the event and the feel. font: as given. An element's font is "same" unless it should differ.
 - Fill in fields an element doesn't use with "", 0, opacity 1, or the first option. opacity is 0 to 1. rotate is in degrees, usually 0.
 
 Changes
+- A change request overrides main_picture and decorations, and the current invite is more up to date than their description.
 - Given a current invite and a change request, return the whole invite with only that change made and everything else identical. Move or resize neighbours only if needed to make room. "Bigger" means clearly bigger, about 1.5 times.
 - Any visual request is possible, so do it rather than explaining why not. If a part truly can't be done, do the nearest thing and say so.
 - reply: one or two short friendly sentences saying what you did. Never mention elements, SVG, units, fields or anything technical.`;
@@ -58,7 +65,7 @@ export const when = e => `${new Date(e.date).toLocaleDateString('en-GB', { weekd
 const within = (v, lo, hi, or) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or;
 const from = (values, v) => values.includes(v) ? v : values[0];
 const ink = (v, or) => INKS.includes(v) ? v : colour(v, or);
-export function cleanInvite(raw, { org, size, allowed }) {
+export function cleanInvite(raw, { size, allowed }) {
   const ok = new Set(allowed.filter(isId)), event = cleanEvent(raw?.event);
   const elements = (Array.isArray(raw?.elements) ? raw.elements : []).slice(0, 60).map(r => ({
     kind: KINDS.includes(r?.kind) ? r.kind : 'none',
@@ -68,25 +75,32 @@ export function cleanInvite(raw, { org, size, allowed }) {
     align: from(['left', 'center', 'right'], r?.align), valign: from(['top', 'middle', 'bottom'], r?.valign), svg: drawing(r?.svg), photo: ok.has(r?.photo) ? r.photo : '', fit: from(['cover', 'contain'], r?.fit),
   })).filter(e => ({ text: e.text, picture: e.svg, photo: e.photo, code: event.link, box: true, circle: true })[e.kind]);
   if (!event.name || !event.date || !elements.some(e => e.kind === 'text')) throw new Error('not an invite');
-  return { org: text(org, 80), size: SIZES[size] ? size : 'poster', event, summary: text(raw.summary, 400), brand: colour(raw.brand, '#4b2e83'), accent: colour(raw.accent, '#c8452f'), highlight: colour(raw.highlight, '#ffd166'),
+  return { org: text(raw.org, 80), size: SIZES[size] ? size : 'poster', event, summary: text(raw.summary, 400), brand: colour(raw.brand, '#4b2e83'), accent: colour(raw.accent, '#c8452f'), highlight: colour(raw.highlight, '#ffd166'),
     font: FONTS.includes(raw.font) ? raw.font : 'rounded', background: ink(raw.background, 'main'), elements };
 }
 
 // Things a person should look at before sending it out. A wrong date on an invite is worse than a plain one.
 const plain = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-export function inviteChecks(spec, told) {
+const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], title = w => w[0].toUpperCase() + w.slice(1);
+export function inviteChecks(spec, told, today = new Date().toISOString().slice(0, 10)) {
   const e = spec.event, words = spec.elements.filter(x => x.kind === 'text').map(x => x.text).join('\n'), p = ` ${plain(words)} `, out = [];
   const [weekday, dom, month] = when(e).replace(',', '').split(' ').map(w => w.toLowerCase());
   if (!plain(e.name).split(' ').filter(w => w.length > 3).every(w => p.includes(w))) out.push('The event’s name doesn’t seem to be on the invite in full.');
   if (!new RegExp(` ${dom}(st|nd|rd|th)? `).test(p) || !p.includes(month.slice(0, 3))) out.push(`The date doesn’t seem to be on the invite. It should be ${when(e)}.`);
-  const named = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].filter(d => p.includes(` ${d} `) && !told.toLowerCase().includes(d));
-  if (named.some(d => d !== weekday)) out.push(`The day of the week looks wrong. ${dom} ${month[0].toUpperCase() + month.slice(1)} is a ${weekday[0].toUpperCase() + weekday.slice(1)}.`);
+  // the AI works the date out from ordinary writing, so say so whenever it had to guess or something doesn't add up
+  const said = ` ${plain(told)} `, wrong = DAYS.find(d => d !== weekday && new RegExp(` ${d} (the )?${dom}(st|nd|rd|th)? (of )?${month.slice(0, 3)}`).test(said + p));
+  if (wrong) out.push(`Please check the day. It says ${title(wrong)}, but ${dom} ${title(month)} ${e.date.slice(0, 4)} is a ${title(weekday)}.`);
+  else if (DAYS.some(d => p.includes(` ${d} `)) && !p.includes(` ${weekday} `)) out.push(`The day of the week looks wrong. ${dom} ${title(month)} is a ${title(weekday)}.`);
+  if (!new RegExp(`(^|\\D)0?${dom}(\\D|$)`).test(told)) out.push(`You didn’t give an exact date, so we’ve used ${when({ date: e.date })}. Please check it’s right.`);
+  if (e.date < today) out.push(`${when({ date: e.date })} has already passed. Please check the date.`);
+  const host = e.link && new URL(e.link).hostname.replace(/^www\./, '');
+  if (host && !told.toLowerCase().includes(host)) out.push(`Please check the web link: ${e.link}`);
   if (e.start && !new RegExp(` ${+e.start.slice(0, 2) % 12 || 12} ?`).test(p) && !p.includes(e.start.replace(':', ' '))) out.push('The start time doesn’t seem to be on the invite.');
   if (!plain(e.place).split(' ').some(w => w.length > 3 && p.includes(w)) && !p.includes(plain(e.place))) out.push('The place doesn’t seem to be on the invite.');
   const times = [e.start, e.end].filter(Boolean).flatMap(t => [...t.split(':'), String(+t.slice(0, 2) % 12 || 12)]);
-  const odd = strangers(figures(words + '\n' + spec.summary), [told, e.name, e.place, e.link, when(e), ...times].join(' '));
+  const odd = strangers(figures(words + '\n' + spec.summary), [told, when(e), ...times].join(' '));
   const prices = s => (s.match(/£\s?\d[\d,]*(?:\.\d+)?|\bfree\b/gi) || []).map(v => v.replace(/[\s,]/g, '').toLowerCase());
-  const price = [...new Set(prices(words + '\n' + spec.summary))].filter(v => !prices(told + ' ' + e.name).includes(v));
+  const price = [...new Set(prices(words + '\n' + spec.summary))].filter(v => !prices(told).includes(v));
   if (price.length) out.push(`Please check the price: it says ${price.join(' and ')}, which isn’t in what you told us.`);
   if (odd.length) out.push(`Please check: ${odd.map(n => n.toLocaleString('en-GB')).join(', ')} ${odd.length > 1 ? 'are' : 'is'} on the invite but not in what you told us.`);
   return out;
