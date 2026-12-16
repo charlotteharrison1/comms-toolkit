@@ -48,9 +48,25 @@
 
   <section id="chat" hidden aria-label="Changes">
     <div id="log" role="log"></div>
-    <div class="facts"><strong>Please check these details</strong><p id="facts"></p></div>
+    <div class="facts"><strong>Please check these details</strong><p id="facts"></p>
+      <details><summary>Correct them</summary><p class="hint">These are for the web page and the calendar button. They don’t change the words on the invite.</p>
+        <div id="correct"><label>Name<input name="name" maxlength="120"></label><label>Date<input type="date" name="date"></label><label>Starts<input type="time" name="start"></label><label>Ends<input type="time" name="end"></label><label>Place<input name="place" maxlength="200"></label><label>Link<input name="link" maxlength="300" inputmode="url"></label><label class="wide">Description on the web page<textarea name="summary" rows="3" maxlength="1300"></textarea></label></div></details></div>
+    <div id="byhand">
+      <p class="label">Change it yourself</p>
+      <p class="hint">Drag anything on the invite to move it, or click it to change it.</p>
+      <div class="row"><label class="part">Part <select id="part"></select></label><button type="button" class="quiet" id="addwords">Add words</button></div>
+      <div id="tools" hidden>
+        <label id="wordsbox">Words<textarea id="words2" rows="2" maxlength="1000"></textarea></label>
+        <div class="row"><span class="with">Size <button type="button" class="quiet" id="smaller" aria-label="Smaller">−</button><button type="button" class="quiet" id="bigger" aria-label="Bigger">+</button></span>
+          <span class="with" id="inkbox">Colour <span id="inks"></span><input type="color" id="ink" aria-label="Another colour" title="Another colour"></span></div>
+        <div class="row" id="letters"><label>Lettering <select id="face"><option value="same">Same as the rest</option><option value="modern">Modern</option><option value="rounded">Rounded</option><option value="classic">Classic</option></select></label>
+          <label>Thickness <select id="weight"><option value="regular">Regular</option><option value="bold">Bold</option><option value="heavy">Extra bold</option></select></label>
+          <label>Line up <select id="align"><option value="left">Left</option><option value="center">Middle</option><option value="right">Right</option></select></label></div>
+        <div class="row"><button type="button" class="quiet" id="remove">Remove it</button><button type="button" class="main" id="unpick">Done</button></div>
+      </div>
+    </div>
     <form id="change">
-      <label for="ask">What would you like to change?</label>
+      <label for="ask">Or tell us what to change</label>
       <p class="hint" id="where"></p>
       <textarea id="ask" rows="3" maxlength="1000" required placeholder="For example: make the date bigger, or it now starts at 3pm"></textarea>
       <div class="photos" id="newphotos"></div>
@@ -78,7 +94,7 @@
 
 <section class="side" aria-label="Preview">
   <div class="bar"><strong id="label"></strong></div>
-  <div class="stagebox" id="screen"><div class="sheet"><canvas id="preview" role="img" aria-label="Preview of your invite"></canvas><i id="picked" hidden></i></div></div>
+  <div class="stagebox" id="screen"><div class="sheet"><canvas id="preview" role="img" aria-label="Preview of your invite"></canvas><div id="picked" tabindex="0" role="group" aria-label="The part you’ve picked. Use the arrow keys to move it." hidden><i id="grip"></i></div></div></div>
 </section>
 
 <dialog id="sharing" aria-labelledby="sharehead">

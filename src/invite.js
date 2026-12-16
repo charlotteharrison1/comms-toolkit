@@ -13,7 +13,7 @@ export const INVITE_SCHEMA = obj({
   elements: list(obj({
     kind: one(KINDS), x: num, y: num, w: num, h: num, rotate: num, colour: str, opacity: num, radius: num,
     text: str, size: num, weight: one(WEIGHTS), font: one(['same', ...FONTS]), align: one(['left', 'center', 'right']), valign: one(['top', 'middle', 'bottom']),
-    svg: str, photo: str, fit: one(['cover', 'contain']),
+    svg: str, photo: str, fit: one(['cover', 'contain']), mine: { type: 'boolean' },
   })),
 });
 
@@ -47,6 +47,8 @@ Design
 - brand, accent, highlight: use the colours given exactly. If it says "choose for me", choose a distinctive scheme that suits the event and the feel. font: as given. An element's font is "same" unless it should differ.
 - Fill in fields an element doesn't use with "", 0, opacity 1, or the first option. opacity is 0 to 1. rotate is in degrees, usually 0.
 
+- mine is false for everything you make. In a current invite, true means the person placed or styled that part by hand: copy it exactly, mine included, unless the request is about it.
+
 Changes
 - A change request overrides main_picture and decorations, and the current invite is more up to date than their description.
 - Given a current invite and a change request, return the whole invite with only that change made and everything else identical. Move or resize neighbours only if needed to make room. "Bigger" means clearly bigger, about 1.5 times.
@@ -74,7 +76,7 @@ export function cleanInvite(raw, { size, allowed }) {
     x: within(r?.x, -1000, 2000, 0), y: within(r?.y, -1000, 3000, 0), w: within(r?.w, 1, 3000, 1), h: within(r?.h, 1, 3000, 1), rotate: within(r?.rotate, -360, 360, 0),
     colour: ink(r?.colour, r?.kind === 'text' ? 'dark' : 'highlight'), opacity: within(r?.opacity, 0, 1, 1), radius: within(r?.radius, 0, 1500, 0),
     text: (typeof r?.text === 'string' ? r.text : '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, 2000), size: within(r?.size, 16, 600, 44), weight: from(WEIGHTS, r?.weight), font: from(['same', ...FONTS], r?.font),
-    align: from(['left', 'center', 'right'], r?.align), valign: from(['top', 'middle', 'bottom'], r?.valign), svg: drawing(r?.svg), photo: ok.has(r?.photo) ? r.photo : '', fit: from(['cover', 'contain'], r?.fit),
+    align: from(['left', 'center', 'right'], r?.align), valign: from(['top', 'middle', 'bottom'], r?.valign), svg: drawing(r?.svg), photo: ok.has(r?.photo) ? r.photo : '', fit: from(['cover', 'contain'], r?.fit), mine: r?.mine === true,
   })).filter(e => ({ text: e.text, picture: e.svg, photo: e.photo, code: event.link, box: true, circle: true })[e.kind]);
   if (!event.name || !event.date || !elements.some(e => e.kind === 'text')) throw new Error('not an invite');
   return { org: text(raw.org, 80), imprint: text(raw.imprint, 400), size: SIZES[size] ? size : 'poster', event, summary: String(raw.summary || '').split('\n').map(l => text(l, 1200)).filter(Boolean).join('\n').slice(0, 1300), brand: colour(raw.brand, '#4b2e83'), accent: colour(raw.accent, '#c8452f'), highlight: colour(raw.highlight, '#ffd166'),
@@ -125,8 +127,15 @@ export function exactly(spec, told, changes) {                       // changes:
     const host = spec.elements.some(e => e.kind === 'code') && new URL(spec.event.link).hostname;   // the code stands in for the address
     own.forEach((w, i) => { if (used[i] || !plain(w) || host && w.includes(host)) return; if (i && left.length && left.at(-1).end === i - 1) { left.at(-1).text += ' ' + w; left.at(-1).end = i; } else left.push({ text: w, end: i }); });
   }
-  spec.summary = texts.toSorted((a, b) => a.y - b.y || a.x - b.x).map(e => e.text.replace(/\n/g, ' ')).filter(t => plain(t) !== plain(spec.event.name)).join('\n').slice(0, 1300);   // the web page uses their words too
+  spec.summary = theirWords(spec);                                   // the web page uses their words too
   return [...strange(odd), ...left.map(l => `This was left off the invite: “${l.text.slice(0, 160)}”. You can ask for it below.`)].slice(0, 6);
+}
+const theirWords = spec => spec.elements.filter(e => e.kind === 'text').toSorted((a, b) => a.y - b.y || a.x - b.x).map(e => e.text.replace(/\n/g, ' ')).filter(t => plain(t) !== plain(spec.event.name)).join('\n').slice(0, 1300);
+// after someone edits by hand: what's newly wrong, such as a time that no longer matches the calendar details
+export function recheck({ before, after, told, exact }) {
+  const tidy = s => cleanInvite(s, { size: s.size, allowed: [] }), now = tidy(after), words = `${told}\n${now.elements.map(e => e.text).join('\n')}`;
+  const old = new Set(inviteChecks(tidy(before), words));
+  return { checks: inviteChecks(now, words).filter(c => !old.has(c)), summary: exact ? theirWords(now) : now.summary };
 }
 
 /* ---------- the web page that goes with an invite: the picture, the details as real text, and a calendar button ---------- */

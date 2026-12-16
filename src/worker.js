@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { clean, isId, isSlug, slugFor, SCHEMA, SYSTEM, text, unknownFigures } from './spec.js';
-import { cleanEvent, cleanInvite, exactly, ics, inviteChecks, invitePage, INVITE_SCHEMA, INVITE_SYSTEM, SIZES, when } from './invite.js';
+import { cleanEvent, cleanInvite, exactly, ics, inviteChecks, invitePage, INVITE_SCHEMA, INVITE_SYSTEM, recheck, SIZES, when } from './invite.js';
 
 class Oops extends Error { constructor(status, message) { super(message); this.status = status; } }   // message is shown to the officer
 const AI_DOWN = 'The AI service didn’t answer properly. Nothing is lost: please try again in a minute.';
@@ -23,6 +23,7 @@ export default {
       if (path === '/api/photo' && req.method === 'POST') return Response.json(await upload(req, env));
       if (path === '/api/make' && req.method === 'POST') return Response.json(await make(await body(req), env));
       if (path === '/api/invite' && req.method === 'POST') return Response.json(await makeInvite(await body(req), env));
+      if (path === '/api/check' && req.method === 'POST') { const b = await body(req); try { return Response.json(recheck(b)); } catch { return Response.json({ checks: [] }); } }   // no AI, so free
       if (path === '/api/publish' && req.method === 'POST') return Response.json(await publish(await body(req), env));
       if (path === '/api/unpublish' && req.method === 'POST') return Response.json(await unpublish(await body(req), env));
       throw new Oops(404, 'Not found.');
@@ -146,6 +147,7 @@ async function makeInvite(b, env) {
       if (missing.length) throw new Oops(400, `We couldn’t tell ${missing.join(' or ')}. Please add it ${changing ? 'to your request' : 'to your description'} and try again.`);
       return { reply: a.reply, spec: cleanInvite(a, { size, allowed: [...photos.map(p => p.id), ...shown, ...extra, logo] }) };
     });
+  if (!changing) for (const e of out.spec.elements) e.mine = false;  // nobody has touched it yet
   const wording = b.exact ? exactly(out.spec, told, changing && [...changes, ...(b.spec.elements || []).map(e => String(e.text || ''))]) : [];
   const used = new Set(out.spec.elements.map(e => e.photo));
   return { spec: out.spec, reply: String(out.reply || 'Done.').slice(0, 600), checks: [...wording, ...inviteChecks(out.spec, [told, ...photos.map(p => p.label), ...changes].join('\n'), undefined, !!b.exact)], unusedPhotos: look.filter(id => !used.has(id)).length };

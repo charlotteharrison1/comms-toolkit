@@ -37,7 +37,7 @@ assert.ok(isSlug(slugFor({ short: '日本', year: '' })) && !isSlug('../x'));
 console.log('ok');
 
 // ---------- invites
-const { cleanEvent, cleanInvite, exactly, ics, inviteChecks, invitePage, when } = await import('./src/invite.js');
+const { cleanEvent, cleanInvite, exactly, recheck, ics, inviteChecks, invitePage, when } = await import('./src/invite.js');
 const fair = { name: 'Spring Fair', date: '2027-04-10', start: '14:00', end: '16:30', place: 'Village Hall, Mill Lane', link: 'example.org/book' };
 assert.equal(when(cleanEvent(fair)), 'Saturday 10 April 2027, 2pm to 4.30pm');
 assert.equal(cleanEvent({ ...fair, date: '2027-02-31' }).date, '');
@@ -74,4 +74,8 @@ assert.ok(ex1.summary.includes('Dogs welcome'));
 assert.match(exactly(invite(['Come to the Spring Fair!', 'Saturday 10 April, 2pm - 4.30pm', 'Village Hall.', 'Fun for all']), mine).join(), /“Fun for all” isn’t exactly.*left off the invite: “Dogs welcome”/);
 assert.deepEqual(exactly(invite(['SPRING FAIR', 'Dogs welcome']), mine, ['make the title capitals']), []);   // a change may restyle or remove
 assert.match(exactly(invite(['Cats welcome']), mine, ['cats not dogs']).join(), /Cats welcome/);
+// editing by hand
+const at3 = invite(['Spring\nFair', 'Saturday 10 April, 3pm to 4.30pm', 'Village Hall']);
+assert.match(recheck({ before: invite(good), after: at3, told: typed }).checks.join(), /start time/);
+assert.deepEqual(recheck({ before: invite(good), after: invite(['SPRING FAIR', ...good.slice(1), 'Tickets £4']), told: typed }).checks, []);
 console.log('invites ok');
