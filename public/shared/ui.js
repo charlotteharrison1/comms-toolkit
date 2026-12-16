@@ -52,3 +52,24 @@ export async function copy(button, text) {
   try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { $('link').select(); button.textContent = 'Press Ctrl+C'; }
   setTimeout(() => button.textContent = was, 2000);
 }
+
+/* ---------- the imprint: small print on everything that leaves here. Typed once, remembered for every tool in this browser.
+   It's added by this code and never by the AI, so it always appears exactly as typed. ---------- */
+export const imprint = () => { try { return (localStorage.getItem('imprint') || '').replace(/\s+/g, ' ').trim(); } catch { return ''; } };
+export const stamped = spec => spec && (spec.imprint || '') !== imprint() ? { ...spec, imprint: imprint() } : spec;
+export const signed = words => [words, imprint()].filter(Boolean).join('\n\n');
+export function imprintBox(changed) {
+  const box = el('textarea', { id: 'imprint', rows: 2, maxLength: 400, value: imprint(), placeholder: 'For example: Promoted by A Person on behalf of Exampleton Group, both at 1 High Street, Exampleton', oninput: () => localStorage.setItem('imprint', box.value), onchange: changed });
+  box.setAttribute('aria-describedby', 'imprinthint');
+  document.querySelector('.actions').before(el('div', { className: 'imprintbox' }, el('label', { htmlFor: 'imprint' }, 'Imprint ', el('span', { className: 'opt', textContent: 'optional' })),
+    el('p', { className: 'hint', id: 'imprinthint', textContent: 'Small print for the bottom of everything you make here. It appears exactly as you type it, and we’ll remember it for next time.' }), box));
+}
+// a strip along the bottom of a picture. Returns its height; with no colours it only measures.
+export function strip(x, words, { W, H, size, font, paper, ink }) {
+  if (!words) return 0;
+  x.save(); x.font = `500 ${size}px ${font}, sans-serif`; const lines = [], pad = W * .06; let line = '';
+  for (const word of words.split(' ')) { const next = line ? `${line} ${word}` : word; if (line && x.measureText(next).width > W - 2 * pad) { lines.push(line); line = word; } else line = next; }
+  lines.push(line); const tall = lines.length * size * 1.3 + size * 1.1;
+  if (paper) { x.globalAlpha = 1; x.fillStyle = paper; x.fillRect(0, H - tall, W, tall); x.fillStyle = ink; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; lines.forEach((l, i) => x.fillText(l, pad, H - tall + size * .55 + (i + .98) * size * 1.3, W - 2 * pad)); }
+  x.restore(); return tall;
+}

@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { clean, isId, isSlug, slugFor, SCHEMA, SYSTEM, text, unknownFigures } from './spec.js';
-import { cleanEvent, cleanInvite, ics, inviteChecks, invitePage, INVITE_SCHEMA, INVITE_SYSTEM, SIZES, when } from './invite.js';
+import { cleanEvent, cleanInvite, exactly, ics, inviteChecks, invitePage, INVITE_SCHEMA, INVITE_SYSTEM, SIZES, when } from './invite.js';
 
 class Oops extends Error { constructor(status, message) { super(message); this.status = status; } }   // message is shown to the officer
 const AI_DOWN = 'The AI service didn’t answer properly. Nothing is lost: please try again in a minute.';
@@ -110,7 +110,7 @@ async function make(b, env) {
   const content = [{ type: 'text', text: `About them:\n${JSON.stringify(brief, null, 1)}\n\nWhat they achieved, in their words:\n<achievements>\n${told}\n</achievements>` }];
   content.push(...await seen(env, look, photos));
   content.push({ type: 'text', text: changing
-    ? `Current Wrapped:\n${JSON.stringify({ ...b.spec, intro: b.spec.intro ? { show: true, ...b.spec.intro } : { show: false } })}\n\nEarlier change requests, already done:\n${JSON.stringify(changes.slice(0, -1))}\n${extra.length ? `\nNew photos added with this request: ${extra.join(', ')}\n` : ''}${b.viewing ? `\nPage they are looking at now (what "this page" means): ${String(b.viewing).slice(0, 300)}\n` : ''}\nMake this change now:\n${changes.at(-1)}`
+    ? `Current Wrapped:\n${JSON.stringify({ ...b.spec, imprint: undefined, intro: b.spec.intro ? { show: true, ...b.spec.intro } : { show: false } })}\n\nEarlier change requests, already done:\n${JSON.stringify(changes.slice(0, -1))}\n${extra.length ? `\nNew photos added with this request: ${extra.join(', ')}\n` : ''}${b.viewing ? `\nPage they are looking at now (what "this page" means): ${String(b.viewing).slice(0, 300)}\n` : ''}\nMake this change now:\n${changes.at(-1)}`
     : 'Make their Wrapped.' });
 
   const out = await ask(env, { system: SYSTEM, schema: SCHEMA, content }, a => ({ ...a, spec: clean(a, { org, logo: b.logo, allowed: [...given, ...shown, ...extra] }) }));
@@ -128,16 +128,17 @@ async function makeInvite(b, env) {
   const changes = (Array.isArray(b.changes) ? b.changes : []).map(c => String(c).slice(0, 1000)).slice(-60), told = String(b.told || '').trim().slice(0, 6000);
   const changing = !!b.spec && changes.length > 0, size = SIZES[b.size] ? b.size : 'poster', ownPhotos = b.picture?.kind === 'photos', idea = text(b.picture?.idea, 1000);
   if (!told) throw new Oops(400, 'Please describe your event.');
+  if (!changing && b.exact && told.length > 1200) throw new Oops(400, 'That’s a lot of words to fit on an invite. Please cut it down to about 200 words, or untick “Use my exact wording”.');
   const photos = (ownPhotos && Array.isArray(b.photos) ? b.photos : []).filter(p => isId(p?.id)).slice(0, 4).map(p => ({ id: p.id, label: text(p.label, 200) }));
   const extra = (Array.isArray(b.newPhotos) ? b.newPhotos : []).filter(isId).slice(0, 3), logo = isId(b.logo) ? b.logo : null;
   const shown = (b.spec?.elements || []).map(e => e.photo).filter(isId), look = changing ? extra : photos.map(p => p.id);
   if (!changing && ownPhotos && !photos.length) throw new Oops(400, 'Please add at least one photo, or choose to generate a graphic.');
   if (!changing && !ownPhotos && !idea && !b.picture?.auto) throw new Oops(400, 'Please describe the graphic you’d like, or tick “Choose a graphic for me”.');
-  const brief = { today: when({ date: new Date().toISOString().slice(0, 10) }), main_picture: ownPhotos ? 'their photos' : { graphic: b.picture?.auto || !idea ? 'your own idea' : idea }, decorations: b.decor?.on ? text(b.decor.idea, 500) || 'yes, your own idea' : 'none', size: { name: size, width: 1000, height: SIZES[size] }, logo: logo || 'none',
+  const brief = { wording: b.exact ? 'exact' : 'yours: write it well, from what they tell you', today: when({ date: new Date().toISOString().slice(0, 10) }), main_picture: ownPhotos ? 'their photos' : { graphic: b.picture?.auto || !idea ? 'your own idea' : idea }, decorations: b.decor?.on ? text(b.decor.idea, 500) || 'yes, your own idea' : 'none', size: { name: size, width: 1000, height: SIZES[size] }, logo: logo || 'none',
     colours: b.look?.auto ? 'choose for me' : { brand: b.look?.brand, accent: b.look?.accent, highlight: b.look?.highlight }, font: b.look?.font, feel: text(b.feel, 500), photos };
   const content = [{ type: 'text', text: `What they chose:\n${JSON.stringify(brief, null, 1)}\n\nTheir event, in their words:\n<event>\n${told}\n</event>` }, ...await seen(env, look, photos),
     { type: 'text', text: changing
-      ? `Current invite:\n${JSON.stringify(b.spec)}\n\nEarlier change requests, already done:\n${JSON.stringify(changes.slice(0, -1))}\n${extra.length ? `\nNew photos added with this request: ${extra.join(', ')}\n` : ''}${b.viewing ? `\nThe part they have picked (what "this" means): ${text(b.viewing, 300)}\n` : ''}\nMake this change now:\n${changes.at(-1)}`
+      ? `Current invite:\n${JSON.stringify({ ...b.spec, imprint: undefined })}\n\nEarlier change requests, already done:\n${JSON.stringify(changes.slice(0, -1))}\n${extra.length ? `\nNew photos added with this request: ${extra.join(', ')}\n` : ''}${b.viewing ? `\nThe part they have picked (what "this" means): ${text(b.viewing, 300)}\n` : ''}\nMake this change now:\n${changes.at(-1)}`
       : 'Design their invite.' }];
   const out = await ask(env, { system: INVITE_SYSTEM, schema: INVITE_SCHEMA, content },
     a => {
@@ -145,8 +146,9 @@ async function makeInvite(b, env) {
       if (missing.length) throw new Oops(400, `We couldn’t tell ${missing.join(' or ')}. Please add it ${changing ? 'to your request' : 'to your description'} and try again.`);
       return { reply: a.reply, spec: cleanInvite(a, { size, allowed: [...photos.map(p => p.id), ...shown, ...extra, logo] }) };
     });
+  const wording = b.exact ? exactly(out.spec, told, changing && [...changes, ...(b.spec.elements || []).map(e => String(e.text || ''))]) : [];
   const used = new Set(out.spec.elements.map(e => e.photo));
-  return { spec: out.spec, reply: String(out.reply || 'Done.').slice(0, 600), checks: inviteChecks(out.spec, [told, ...photos.map(p => p.label), ...changes].join('\n')), unusedPhotos: look.filter(id => !used.has(id)).length };
+  return { spec: out.spec, reply: String(out.reply || 'Done.').slice(0, 600), checks: [...wording, ...inviteChecks(out.spec, [told, ...photos.map(p => p.label), ...changes].join('\n'), undefined, !!b.exact)], unusedPhotos: look.filter(id => !used.has(id)).length };
 }
 
 /* ---------- share links. The key stays in the browser that published, so only it can change or remove the page ---------- */

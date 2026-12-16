@@ -81,6 +81,7 @@ Drawings
 - Write one complete <svg xmlns="http://www.w3.org/2000/svg" viewBox="..."> under 6000 characters: flat, rounded, friendly shapes, a few solid colours from the scheme plus natural ones, transparent background, no black outlines, no text, no filters, no scripts or links. Compose carefully so parts join up and nothing floats. Gentle looping CSS animation inside a <style> is welcome, such as a tail swishing. It must be clear on the background of its scene.
 
 When given a current Wrapped and a change request, return the whole Wrapped with only the requested change made and everything else identical. Keep the year, colours, font, decor, intro, css and any svg exactly as they are unless asked to change them. New facts in a change request may be used.
+An imprint (legal small print) is added to the last page by the website, so never write one yourself. If they ask for one, tell them to type it in the Imprint box on this page.
 reply: one or two short friendly sentences saying what you did. Do what was asked rather than explaining why not; if part of it truly cannot be done, do the nearest thing and say so plainly. Never mention SVG, CSS, fields, settings, scene types or anything technical: call scenes pages.`;
 
 export const text = (v, max) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -130,7 +131,7 @@ export function clean(raw, { org, logo, allowed }) {
     brand: colour(raw.brand, '#4b2e83'), accent: colour(raw.accent, '#c8452f'), highlight: colour(raw.highlight, '#ffd166'),
     font: FONTS.includes(raw.font) ? raw.font : 'rounded', intro: opening(raw.intro), decor: DECOR.includes(raw.decor) ? raw.decor : 'shapes',
     css: typeof raw.css === 'string' && !/@import|url\s*\(/i.test(raw.css) ? raw.css.trim().slice(0, 8000) : '',   // the page's security policy also blocks anything from outside
-    thanks: text(raw.thanks, 200), sign: text(raw.sign, 100), scenes,
+    imprint: text(raw.imprint, 400), thanks: text(raw.thanks, 200), sign: text(raw.sign, 100), scenes,
   };
 }
 

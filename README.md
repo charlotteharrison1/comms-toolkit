@@ -6,7 +6,7 @@ The main page (`/`) lists the tools.
 
 **Wrapped** (`/wrapped/`): someone types in what they achieved this year, adds photos if they have them, picks colours, and gets a scroll-through year in review beside the form. They ask for changes in their own words, then share it.
 
-**Event invites** (`/invites/`): someone describes their event in one box, adds pictures or asks for a graphic, and gets a designed poster or post. The AI works out the date, time and place from what they wrote. Sharing gives them a web page with an add-to-calendar button, and a picture to print.
+**Event invites** (`/invites/`): someone describes their event in one box, adds pictures or asks for a graphic, and gets a designed poster or post. The AI works out the date, time and place from what they wrote. "Use my exact wording" puts their words on the invite as typed, and points out anything the AI added or missed. Sharing gives them a web page with an add-to-calendar button, and a picture to print.
 
 ## Run it on your computer
 
@@ -51,6 +51,8 @@ The AI never writes web pages. It fills in a small set of data (a "spec"), and o
 - **Colours** are adjusted so text stays readable, whatever is picked.
 
 To add a scene: describe it in `TYPES` in `src/spec.js`, and draw it in `SCENES` in `public/engine/wrapped.js`.
+The **imprint** box on each tool is small print for the bottom of everything made here. It is kept in the browser and added by `public/shared/ui.js`, never by the AI. A new tool must show it on everything it produces.
+
 To add a tool: give it a folder in `public/`, and a card in `public/index.html`.
 
 ## Known limits

@@ -37,7 +37,7 @@ assert.ok(isSlug(slugFor({ short: '日本', year: '' })) && !isSlug('../x'));
 console.log('ok');
 
 // ---------- invites
-const { cleanEvent, cleanInvite, ics, inviteChecks, invitePage, when } = await import('./src/invite.js');
+const { cleanEvent, cleanInvite, exactly, ics, inviteChecks, invitePage, when } = await import('./src/invite.js');
 const fair = { name: 'Spring Fair', date: '2027-04-10', start: '14:00', end: '16:30', place: 'Village Hall, Mill Lane', link: 'example.org/book' };
 assert.equal(when(cleanEvent(fair)), 'Saturday 10 April 2027, 2pm to 4.30pm');
 assert.equal(cleanEvent({ ...fair, date: '2027-02-31' }).date, '');
@@ -61,4 +61,17 @@ assert.deepEqual(check([...good, 'Book by Friday']), []);
 assert.match(check(good, '', '2027-04-11').join(), /already passed/);
 assert.match(inviteChecks(invite(good), 'Spring Fair next Saturday at 2pm, example.org', '2027-01-01').join(), /didn’t give an exact date/);
 assert.match(inviteChecks(invite(good), '10 April, 2pm to 4.30pm', '2027-01-01').join(), /check the web link/);
+const signedOff = { ...invite(good), imprint: 'Promoted by <b>A & B</b>' };
+assert.equal(cleanInvite(signedOff, { size: 'poster', allowed: [] }).imprint, signedOff.imprint);   // survives publishing, word for word
+assert.ok(invitePage({ spec: signedOff, image: id }, 'https://x.org/i/fair', 'https://x.org').includes('<footer>Promoted by &#60;b&#62;A &#38; B'));
+assert.ok(ics(signedOff, 'https://x.org/i/fair').replace(/\r\n /g, '').includes('Promoted by'));
+// exact wording
+const mine = 'Come to the Spring Fair!\nSaturday 10 April, 2pm - 4.30pm\nVillage Hall. Dogs welcome';
+const ex1 = invite(['Come to the\nSPRING FAIR', 'Saturday 10 April', '2pm - 4.30pm', 'village hall.', 'Dogs welcome']);
+assert.deepEqual(exactly(ex1, mine), []);
+assert.deepEqual(ex1.elements.map(e => e.text), ['Come to the\nSpring Fair!', 'Saturday 10 April', '2pm - 4.30pm', 'Village Hall.', 'Dogs welcome']);
+assert.ok(ex1.summary.includes('Dogs welcome'));
+assert.match(exactly(invite(['Come to the Spring Fair!', 'Saturday 10 April, 2pm - 4.30pm', 'Village Hall.', 'Fun for all']), mine).join(), /“Fun for all” isn’t exactly.*left off the invite: “Dogs welcome”/);
+assert.deepEqual(exactly(invite(['SPRING FAIR', 'Dogs welcome']), mine, ['make the title capitals']), []);   // a change may restyle or remove
+assert.match(exactly(invite(['Cats welcome']), mine, ['cats not dogs']).join(), /Cats welcome/);
 console.log('invites ok');

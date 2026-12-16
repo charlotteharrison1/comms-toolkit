@@ -17,6 +17,8 @@
     <label for="told">Describe your event</label>
     <p class="hint" id="toldhint">Say what it is, the date, the time and where it is. Add anything else people should know, such as the cost or a booking link.</p>
     <textarea id="told" rows="8" maxlength="6000" required aria-describedby="toldhint" placeholder="For example: We’re holding a village bake off on Saturday 12 June, 2pm to 5pm, at Exampleton Village Hall. It’s free. Bring a cake, or just come and eat some."></textarea>
+    <label class="tick"><input type="checkbox" id="exact" aria-describedby="exacthint"> Use my exact wording</label>
+    <p class="hint" id="exacthint" hidden>Everything in the box above will go on the invite, word for word, with nothing added. Describe pictures and style further down instead.</p>
 
     <fieldset><legend>Main picture</legend><div class="pills">
       <label><input type="radio" name="picture" value="photos" required> Add my own pictures</label><label><input type="radio" name="picture" value="graphic"> Generate a graphic</label></div></fieldset>

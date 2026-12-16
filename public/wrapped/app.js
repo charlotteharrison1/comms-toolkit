@@ -1,5 +1,5 @@
 import example, { OPENING } from './example.js';
-import { $, addPhotos, busy, copy, el, post, say, SCHEMES, send, thumb, work } from '/shared/ui.js';
+import { $, addPhotos, busy, copy, el, imprint, imprintBox, post, say, SCHEMES, send, signed, stamped, strip, thumb, work } from '/shared/ui.js';
 const KEY = 'wrapped-draft-3';
 const working = (message, job) => work(message, job, () => { $('screen').classList.remove('busy'); $('undo').disabled = !state.past.length; });
 const fresh = () => ({
@@ -70,7 +70,7 @@ const frame = $('preview');
 let turn = 0;
 function show(at, opening) {                                                  // at: page to jump to; nothing plays the opening from the start
   const mine = ++turn;
-  frame.onload = () => { if (mine === turn) { frame.contentWindow.renderWrapped({ ...(state.spec || styled(example)), ...(opening && { intro: opening }) }, at === undefined ? {} : { skip: true, at }); frame.contentWindow.addEventListener('scroll', where, { passive: true }); } };
+  frame.onload = () => { if (mine === turn) { frame.contentWindow.renderWrapped({ ...(state.spec || stamped(styled(example))), ...(opening && { intro: opening }) }, at === undefined ? {} : { skip: true, at }); frame.contentWindow.addEventListener('scroll', where, { passive: true }); } };
   frame.src = '/preview?' + mine;
   $('label').textContent = state.spec ? 'Your Wrapped' : 'An example. Yours will appear here';
   where();
@@ -94,7 +94,7 @@ const ask = extra => post('/api/make', { org: state.org, year: String(new Date()
   opening: state.opening.on ? state.opening.text : null, look: { ...state.look, auto: state.look.scheme === 'Choose for me' }, ...extra });
 function take(out, remember) {
   if (remember) state.past = [...state.past, remember].slice(-20);
-  state.spec = out.spec;
+  state.spec = stamped(out.spec);
   readLook();
   state.log.push({ text: out.reply });
   const news = out.figures.filter(n => !state.flagged.includes(n)); state.flagged = out.figures;   // warn once about each figure, not after every change
@@ -133,7 +133,7 @@ function change(wish, shown = wish) {                                // shown: h
 }
 $('undo').onclick = () => {
   const last = state.past.pop(); if (!last) return;
-  const at = viewing(); Object.assign(state, last); readLook(); state.log.push({ text: 'Okay, that’s undone.' }); save(); draw(); show(at ?? 0);
+  const at = viewing(); Object.assign(state, last); state.spec = stamped(state.spec); readLook(); state.log.push({ text: 'Okay, that’s undone.' }); save(); draw(); show(at ?? 0);
 };
 $('back').onclick = () => { editing = true; draw(); $('org').focus(); };
 
@@ -146,9 +146,9 @@ function drawShare() {
   const url = address(), words = `See what we got up to this year: ${title()}`, q = encodeURIComponent;
   $('link').value = url;
   $('facebook').href = `https://www.facebook.com/sharer/sharer.php?u=${q(url)}`;
-  $('whatsapp').href = `https://wa.me/?text=${q(`${words} ${url}`)}`;
-  $('email').href = `mailto:?subject=${q(title())}&body=${q(`${words}\n\n${url}`)}`;
-  $('native').hidden = !navigator.share; $('native').onclick = () => navigator.share({ title: title(), text: words, url }).catch(() => {});
+  $('whatsapp').href = `https://wa.me/?text=${q(signed(`${words} ${url}`))}`;
+  $('email').href = `mailto:?subject=${q(title())}&body=${q(signed(`${words}\n\n${url}`))}`;
+  $('native').hidden = !navigator.share; $('native').onclick = () => navigator.share({ title: title(), text: signed(words), url }).catch(() => {});
 }
 $('publish').onclick = () => current() ? $('sharing').showModal() : working('Putting your page online…', async () => {
   const sent = JSON.stringify(state.spec), card = await send(await picture(1200, 630), 1200), first = !state.page;
@@ -185,6 +185,7 @@ async function picture(W, H, url) {
     write('Scan to see our year', qy + side + 80, 58, '#fff');
     write(url.replace(/^https?:\/\//, ''), qy + side + 135, 34, '#fff', 700);
   }
+  strip(x, imprint(), { W, H, size: url ? 22 : 20, font, paper: V('berry-d'), ink: '#fff' });
   return new Promise(done => c.toBlob(done, 'image/png'));
 }
 
@@ -198,4 +199,10 @@ function draw(keepLook) {
   drawPhotos(); drawLogo(); drawLook(); drawShare();
 }
 $('screen').classList.add('phone');
+imprintBox(() => {                                                   // put it straight in the preview, and go to it
+  state.spec = stamped(state.spec); save(); drawShare();
+  const p = frame.contentDocument?.getElementById('imprint'); if (!p) return;
+  p.textContent = imprint(); p.hidden = !imprint(); frame.contentWindow.scrollTo(0, 1e7);
+});
+state.spec = stamped(state.spec);                                    // it may have been changed in another tool
 draw(); show(state.spec ? 0 : undefined);

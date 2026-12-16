@@ -1,9 +1,9 @@
 import example from './example.js';
 import { draw as paint, SIZES } from './render.js';
-import { $, addPhotos, busy, copy, el, post, say, SCHEMES, send, thumb, work } from '/shared/ui.js';
+import { $, addPhotos, busy, copy, el, imprint, imprintBox, post, say, SCHEMES, send, signed, stamped, strip, thumb, work } from '/shared/ui.js';
 const KEY = 'invite-draft-1';
 const fresh = () => ({
-  told: '', picture: { kind: '', idea: '', auto: false }, decor: { on: false, idea: '' }, size: 'poster', logo: null, photos: [], feel: '',
+  told: '', exact: false, picture: { kind: '', idea: '', auto: false }, decor: { on: false, idea: '' }, size: 'poster', logo: null, photos: [], feel: '',
   look: { scheme: 'Plum', font: 'rounded' }, spec: null, made: '', past: [], changes: [], log: [], checked: [], page: null,
 });
 let state;
@@ -24,10 +24,11 @@ function drawChoices() {
   const p = state.picture, d = state.decor;
   document.querySelectorAll('[name=picture]').forEach(r => r.checked = r.value === p.kind);
   $('photobox').hidden = p.kind !== 'photos'; $('graphicbox').hidden = p.kind !== 'graphic'; $('decorbox').hidden = !d.on;
-  $('auto').checked = p.auto; $('idea').disabled = p.auto; $('idea').required = p.kind === 'graphic' && !p.auto; $('decor').checked = d.on;
+  $('auto').checked = p.auto; $('idea').disabled = p.auto; $('idea').required = p.kind === 'graphic' && !p.auto; $('decor').checked = d.on; $('exact').checked = state.exact; $('exacthint').hidden = !state.exact;
 }
 document.querySelectorAll('[name=picture]').forEach(r => r.onchange = () => { state.picture.kind = r.value; save(); drawChoices(); });
 $('auto').onchange = e => { state.picture.auto = e.target.checked; save(); drawChoices(); };
+$('exact').onchange = e => { state.exact = e.target.checked; save(); drawChoices(); };
 $('decor').onchange = e => { state.decor.on = e.target.checked; save(); drawChoices(); };
 $('idea').value = state.picture.idea; $('idea').oninput = e => { state.picture.idea = e.target.value; save(); };
 $('decoridea').value = state.decor.idea; $('decoridea').oninput = e => { state.decor.idea = e.target.value; save(); };
@@ -56,10 +57,10 @@ function restyle() { if (state.spec) state.spec = styled(state.spec); save(); dr
 $('look').addEventListener('change', e => { if (['brand', 'accent', 'highlight', 'font'].includes(e.target.name)) { state.look[e.target.name] = e.target.value; restyle(); } });
 
 /* ---------- preview. Clicking something picks it, so "this" means something ---------- */
-let turn = 0, picked = -1;
+let turn = 0, picked = -1, squeeze = 1;                              // squeeze: how far the design closed up for the imprint
 async function show() {
-  const mine = ++turn, spec = state.spec || styled(example(state.size)), { canvas } = await paint(spec, 1.5);
-  if (mine !== turn) return;
+  const mine = ++turn, spec = state.spec || stamped(styled(example(state.size))), { canvas, k } = await paint(spec, 1.5);
+  if (mine !== turn) return; squeeze = k;
   const p = $('preview'); p.width = canvas.width; p.height = canvas.height; p.getContext('2d').drawImage(canvas, 0, 0);
   p.parentElement.style.setProperty('--ratio', 1000 / SIZES[spec.size]);
   p.setAttribute('aria-label', `Preview: ${spec.elements.filter(e => e.kind === 'text').map(e => e.text.replace(/\n/g, ' ')).join('. ')}`);
@@ -68,12 +69,12 @@ async function show() {
 const nameOf = e => e.kind === 'text' ? `the words “${e.text.replace(/\n/g, ' ').slice(0, 60)}”` : { picture: 'the drawing', photo: 'the photo', code: 'the code to scan', box: 'a coloured shape', circle: 'a coloured circle' }[e.kind];
 function pick(i) {
   const e = state.spec?.elements[i]; picked = e ? i : -1; $('picked').hidden = !e;
-  if (e) { const H = SIZES[state.spec.size], s = $('picked').style, x = Math.max(0, e.x), y = Math.max(0, e.y); s.left = x / 10 + '%'; s.top = y / H * 100 + '%'; s.width = (Math.min(1000, e.x + e.w) - x) / 10 + '%'; s.height = (Math.min(H, e.y + e.h) - y) / H * 100 + '%'; }
+  if (e) { const H = SIZES[state.spec.size], s = $('picked').style, x = Math.max(0, e.x), y = Math.max(0, e.y * squeeze); s.left = x / 10 + '%'; s.top = y / H * 100 + '%'; s.width = (Math.min(1000, e.x + e.w) - x) / 10 + '%'; s.height = (Math.min(H, (e.y + e.h) * squeeze) - y) / H * 100 + '%'; }
   $('where').textContent = e ? `You’ve picked ${nameOf(e)}. Say “this” to change it.` : 'Click something on the invite to pick it, then say “this”.';
 }
 $('preview').onclick = ev => {
   if (!state.spec) return;
-  const r = ev.target.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 1000, y = (ev.clientY - r.top) / r.height * SIZES[state.spec.size];
+  const r = ev.target.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 1000, y = (ev.clientY - r.top) / r.height * SIZES[state.spec.size] / squeeze;
   const i = state.spec.elements.findLastIndex(e => x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h); pick(i === picked ? -1 : i);
 };
 
@@ -81,9 +82,9 @@ $('preview').onclick = ev => {
 const newPhotos = [];
 const drawNew = () => $('newphotos').replaceChildren(...newPhotos.map((id, i) => thumb(id, () => { newPhotos.splice(i, 1); drawNew(); })));
 $('changephoto').onchange = e => addPhotos(e.target, newPhotos.length, 3, id => { newPhotos.push(id); drawNew(); });
-const ask = extra => post('/api/invite', { told: state.told, picture: state.picture, decor: state.decor, size: state.size, logo: state.logo, photos: state.photos, feel: state.feel, look: { ...state.look, auto: state.look.scheme === 'Choose for me' }, ...extra });
+const ask = extra => post('/api/invite', { told: state.told, exact: state.exact, picture: state.picture, decor: state.decor, size: state.size, logo: state.logo, photos: state.photos, feel: state.feel, look: { ...state.look, auto: state.look.scheme === 'Choose for me' }, ...extra });
 function adopt(spec) {                                               // the AI may have changed the colours, so keep the choices in step
-  state.spec = spec; picked = -1;
+  state.spec = stamped(spec); picked = -1;
   const { brand, accent, highlight, font } = spec, match = Object.keys(SCHEMES).find(k => SCHEMES[k].join() === [brand, accent, highlight].join());
   state.look = { scheme: match || 'My own colours', brand, accent, highlight, font };
 }
@@ -112,7 +113,9 @@ $('change').onsubmit = e => {
 };
 $('undo').onclick = () => { const last = state.past.pop(); if (!last) return; adopt(last.spec); state.changes = last.changes; state.log.push({ text: 'Okay, that’s undone.' }); save(); draw(); show(); };
 $('back').onclick = () => {                                          // starting again reads the description, so it has to know about details changed since
-  if (state.made && facts() !== state.made) { state.told = `${state.told.trim()}\n\nUpdate: it’s now ${facts()}.`; $('told').value = state.told; state.made = facts(); save(); }
+  if (state.exact && state.changes.length) {                         // their exact words are now whatever the invite says
+    state.told = $('told').value = state.spec.elements.filter(e => e.kind === 'text').sort((a, b) => a.y - b.y || a.x - b.x).map(e => e.text.replace(/\n/g, ' ')).join('\n'); state.changes = []; state.made = facts(); save();
+  } else if (state.made && facts() !== state.made) { state.told = `${state.told.trim()}\n\nUpdate: it’s now ${facts()}.`; $('told').value = state.told; state.made = facts(); save(); }
   editing = true; draw(); $('told').focus();
 };
 
@@ -124,17 +127,18 @@ const facts = () => `${state.spec.event.name}, ${when(state.spec.event)}, ${stat
 const blob = (canvas, type = 'image/png') => new Promise(done => canvas.toBlob(done, type, .9));
 const saveFile = (file, name) => { const a = el('a', { href: URL.createObjectURL(file), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
 async function card() {                                              // the wide picture social media shows with the link
-  const { canvas } = await paint(state.spec, .8), c = el('canvas', { width: 1200, height: 630 }), x = c.getContext('2d'), w = 630 * canvas.width / canvas.height;
-  x.filter = 'blur(28px)'; x.drawImage(canvas, -60, -60, 1320, 1320 * canvas.height / canvas.width); x.filter = 'none'; x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, 0, 1200, 630); x.drawImage(canvas, (1200 - w) / 2, 0, w, 630);
+  const { canvas } = await paint({ ...state.spec, imprint: '' }, .8), c = el('canvas', { width: 1200, height: 630 }), x = c.getContext('2d');
+  const small = { W: 1200, H: 630, size: 20, font: '"Space Grotesk"', paper: '#17212b', ink: '#fff' }, tall = 630 - strip(x, state.spec.imprint, { ...small, paper: '' }), w = tall * canvas.width / canvas.height;
+  x.filter = 'blur(28px)'; x.drawImage(canvas, -60, -60, 1320, 1320 * canvas.height / canvas.width); x.filter = 'none'; x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, 0, 1200, 630); x.drawImage(canvas, (1200 - w) / 2, 0, w, tall); strip(x, state.spec.imprint, small);
   return blob(c, 'image/jpeg');
 }
 function drawShare() {
   $('publish').textContent = !state.page || current() ? 'Share it' : 'Update my shared invite';
   if (!state.page || !state.spec) return;
   const e = state.spec.event, url = address(), q = encodeURIComponent, details = `${e.name}\n${when(e)}\n${e.place}`;
-  $('linkout').value = url; $('facebook').href = `https://www.facebook.com/sharer/sharer.php?u=${q(url)}`; $('whatsapp').href = `https://wa.me/?text=${q(`${details}\n\n${url}`)}`; $('email').href = `mailto:?subject=${q(`You’re invited: ${e.name}`)}&body=${q(`${details}\n\n${state.spec.summary}\n\nDetails, and a button to add it to your calendar:\n${url}`)}`;
-  $('native').hidden = !navigator.share; $('native').onclick = () => navigator.share({ title: e.name, text: details, url }).catch(() => {});
-  $('words').onclick = ev => copy(ev.target, [details, state.spec.summary, e.link && `Book or find out more: ${e.link}`, url].filter(Boolean).join('\n\n'));
+  $('linkout').value = url; $('facebook').href = `https://www.facebook.com/sharer/sharer.php?u=${q(url)}`; $('whatsapp').href = `https://wa.me/?text=${q(signed(`${details}\n\n${url}`))}`; $('email').href = `mailto:?subject=${q(`You’re invited: ${e.name}`)}&body=${q(signed(`${details}\n\n${state.spec.summary}\n\nDetails, and a button to add it to your calendar:\n${url}`))}`;
+  $('native').hidden = !navigator.share; $('native').onclick = () => navigator.share({ title: e.name, text: signed(details), url }).catch(() => {});
+  $('words').onclick = ev => copy(ev.target, [details, state.spec.summary, e.link && `Book or find out more: ${e.link}`, url, imprint()].filter(Boolean).join('\n\n'));
 }
 $('publish').onclick = () => current() ? $('sharing').showModal() : working('Putting your invite online…', async () => {
   const sent = JSON.stringify(state.spec), { canvas } = await paint(state.spec, 1.4), first = !state.page;
@@ -154,4 +158,6 @@ function draw() {
   $('log').replaceChildren(...state.log.slice(-12).map(m => el('p', { className: m.cls || '', textContent: m.text }))); $('log').scrollTop = $('log').scrollHeight;
   drawChoices(); drawPhotos(); drawLogo(); drawLook(); drawShare(); pick(picked);
 }
+imprintBox(() => { state.spec = stamped(state.spec); save(); drawShare(); show(); });
+state.spec = stamped(state.spec);                                    // it may have been changed in another tool
 draw(); show();

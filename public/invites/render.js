@@ -1,4 +1,5 @@
 // Draws an invite (src/invite.js says what's in one) on a canvas.
+import { strip } from '/shared/ui.js';
 export const SIZES = { poster: 1414, square: 1000, story: 1778 };
 const FONTS = { modern: 'Space Grotesk', rounded: 'Nunito', classic: 'Georgia' }, WEIGHT = { regular: 500, bold: 700, heavy: 800 };
 
@@ -49,6 +50,9 @@ export async function draw(spec, scale = 1) {
   for (const q of items.filter(e => e.kind === 'code')) for (const t of items.filter(isText)) {   // and words make room for a code, or it won't scan
     if (t.y < q.y + q.h && q.y < t.y + t.h && t.x < q.x + q.w && q.x < t.x + t.w) { if (q.x - t.x > 200) t.w = q.x - t.x - 20; else { const right = t.x + t.w; t.x = q.x + q.w + 20; t.w = Math.max(120, right - t.x); } }
   }
+  const small = { W, H, size: 21, font: `"${FONTS[spec.font]}"` }; await document.fonts.load(`500 21px ${small.font}`).catch(() => {});
+  const k = 1 - strip(x, spec.imprint, small) / H;                   // the whole design closes up a little to leave room for the imprint
+  for (const e of items) { e.y *= k; e.h *= k; e.size *= k; if (e.kind === 'circle') { e.x += e.w * (1 - k) / 2; e.w *= k; } }
   separate(items.filter(e => isText(e) && !e.rotate));
   await Promise.all([...new Set(items.filter(e => e.kind === 'text').map(e => `${WEIGHT[e.weight]} 40px "${family(e)}"`))].map(f => document.fonts.load(f).catch(() => {})));
   await Promise.all(items.map(async e => { if (e.kind === 'photo') e.img = await image('/photo/' + e.photo); if (e.kind === 'picture') e.img = await image(sized(e.svg, e.w, e.h)); }));
@@ -80,7 +84,9 @@ export async function draw(spec, scale = 1) {
     }
     x.restore();
   }
-  return { canvas: c };
+  const paper = hex(spec.background), l = lumOf(rgb(paper));
+  strip(x, spec.imprint, { ...small, paper, ink: contrast(l, 1) >= contrast(l, lumOf(rgb(colours.dark))) ? '#ffffff' : colours.dark });
+  return { canvas: c, k };
 }
 // brightness of what's already drawn where some text will go, as a small grid
 function look(c, scale, e) {
