@@ -5,5 +5,4 @@ input[type=date], input[type=time] { width: 100%; font: inherit; color: inherit;
 canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
 #picked { position: absolute; border: 3px solid #f0a500; border-radius: 6px; pointer-events: none; }
 .facts { font-size: 15px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; }
-dialog ol { padding-left: 22px; display: grid; gap: 8px; margin-bottom: 8px; } dialog a.plain { padding: 0; border: 0; color: var(--go); text-decoration: underline; }
 @media (max-width: 860px) { .side { height: 80dvh; } .stagebox { min-height: 60dvh; } }

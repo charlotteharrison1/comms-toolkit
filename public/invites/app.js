@@ -1,5 +1,5 @@
 import example from './example.js';
-import { draw as paint, powerpoint, SIZES } from './render.js';
+import { draw as paint, SIZES } from './render.js';
 import { $, addPhotos, busy, copy, el, post, say, SCHEMES, send, thumb, work } from '/shared/ui.js';
 const KEY = 'invite-draft-1', FIELDS = ['name', 'date', 'start', 'end', 'place', 'link'];
 const fresh = () => ({
@@ -123,7 +123,6 @@ $('publish').onclick = () => current() ? $('sharing').showModal() : working('Put
 });
 $('copy').onclick = e => copy(e.target, address());
 $('download').onclick = async () => { const { canvas } = await paint(state.spec, state.spec.size === 'poster' ? 2.48 : 1.08); saveFile(await blob(canvas), `${state.page.id}.png`); };   // A4 at 300 dots per inch, or the size social media uses
-$('canva').onclick = async e => { const b = e.target, was = b.textContent; b.disabled = true; b.textContent = 'Getting it ready…'; try { saveFile(await powerpoint(state.spec), `${state.page.id}-for-canva.pptx`); b.textContent = 'Downloaded'; } catch { b.textContent = 'That didn’t work. Try again'; } b.disabled = false; setTimeout(() => b.textContent = was, 3000); };
 $('unpublish').onclick = () => { if (confirm('Take your page down? The link will stop working.')) { $('sharing').close(); working('Taking it down…', async () => { await post('/api/unpublish', { kind: 'invite', ...state.page }); state.page = null; state.log.push({ text: 'Your page has been taken down. It can take a minute to disappear everywhere.' }); save(); draw(); }); } };
 
 /* ---------- which half of the panel is showing ---------- */

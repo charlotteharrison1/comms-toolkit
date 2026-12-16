@@ -6,7 +6,7 @@ The main page (`/`) lists the tools.
 
 **Wrapped** (`/wrapped/`): someone types in what they achieved this year, adds photos if they have them, picks colours, and gets a scroll-through year in review beside the form. They ask for changes in their own words, then share it.
 
-**Event invites** (`/invites/`): someone gives the name, date, time and place, and gets a designed poster or post. Sharing gives them a web page with an add-to-calendar button, a picture to print, and a PowerPoint file that Canva opens as an editable design.
+**Event invites** (`/invites/`): someone gives the name, date, time and place, and gets a designed poster or post. Sharing gives them a web page with an add-to-calendar button, and a picture to print.
 
 ## Run it on your computer
 
@@ -42,7 +42,7 @@ The AI never writes web pages. It fills in a small set of data (a "spec"), and o
 | `public/engine/` | Draws a spec. Scene artwork and motion started in the Barnet Labour Wrapped |
 | `public/wrapped/` | The form, preview, change box and sharing |
 | `src/invite.js` | Invites: the AI's instructions, checks on dates and prices, the web page and calendar file |
-| `public/invites/` | The invite form, the drawing code (`render.js`) and the Canva file |
+| `public/invites/` | The invite form and the drawing code (`render.js`) |
 | `public/shared/` | What both tools use: style, photos, colour schemes |
 
 - **Custom pictures:** the AI can draw SVGs. They are only shown as images, where browsers run no scripts.

@@ -1,4 +1,4 @@
-// Draws an invite (src/invite.js says what's in one) on a canvas, and turns the same layout into a PowerPoint file that Canva can open.
+// Draws an invite (src/invite.js says what's in one) on a canvas.
 export const SIZES = { poster: 1414, square: 1000, story: 1778 };
 const FONTS = { modern: 'Space Grotesk', rounded: 'Nunito', classic: 'Georgia' }, WEIGHT = { regular: 500, bold: 700, heavy: 800 };
 
@@ -40,7 +40,6 @@ function separate(texts) {
   for (const a of texts) for (const b of texts) if (a !== b && a.y < b.y && a.y + a.h > b.y && a.x < b.x + b.w && b.x < a.x + a.w && b.y - a.y > a.h * .3) a.h = b.y - a.y - 8;
 }
 
-/* returns the canvas, and what was really drawn (final sizes and colours) for the PowerPoint file */
 export async function draw(spec, scale = 1) {
   const W = 1000, H = SIZES[spec.size], c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
   const x = c.getContext('2d', { willReadFrequently: true }), colours = palette(spec), hex = v => colours[v] || v, family = e => FONTS[e.font === 'same' || !e.font ? spec.font : e.font];
@@ -81,7 +80,7 @@ export async function draw(spec, scale = 1) {
     }
     x.restore();
   }
-  return { canvas: c, items, hex, family, W, H };
+  return { canvas: c };
 }
 // brightness of what's already drawn where some text will go, as a small grid
 function look(c, scale, e) {
@@ -98,32 +97,4 @@ function code(x, link, e) {
   const n = qr.getModuleCount(), side = Math.min(e.w, e.h), cell = side / (n + 8);
   x.fillStyle = '#fff'; x.fillRect(e.x, e.y, side, side); x.fillStyle = '#000';
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) x.fillRect(e.x + (k + 4) * cell, e.y + (r + 4) * cell, cell + .3, cell + .3);
-}
-
-/* ---------- PowerPoint: text stays text and shapes stay shapes, so everything can be changed in Canva ---------- */
-export async function powerpoint(spec) {
-  if (!window.PptxGenJS) await new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: 'pptxgen.js', onload: ok, onerror: () => no(new Error('We couldn’t make the file. Please try again.')) })));
-  const { items, hex, family, W, H } = await draw(spec), file = new PptxGenJS(), u = v => v / 100, bare = v => hex(v).slice(1).toUpperCase();
-  file.defineLayout({ name: 'invite', width: u(W), height: u(H) }); file.layout = 'invite'; file.title = spec.event.name;
-  const slide = file.addSlide(); slide.background = { color: bare(spec.background) };
-  for (const e of items) {
-    const at = { x: u(e.x), y: u(e.y), w: u(e.w), h: u(e.h), rotate: (e.rotate + 360) % 360 }, fill = { color: bare(e.colour), transparency: Math.round((1 - e.opacity) * 100) };
-    if (e.kind === 'box') slide.addShape(e.radius ? 'roundRect' : 'rect', { ...at, fill, ...(e.radius && { rectRadius: Math.min(u(e.radius), at.w / 2, at.h / 2) }) });
-    if (e.kind === 'circle') slide.addShape('ellipse', { ...at, fill });
-    if (e.kind === 'text') {
-      if (e.panel) slide.addShape('roundRect', { x: u(e.x - 16), y: u(e.top - 10), w: u(e.w + 32), h: u(e.tall + 20), rectRadius: .14, fill: { color: bare(e.panel), transparency: 18 } });
-      slide.addText(e.text, { ...at, w: at.w + .15, ...(e.align === 'center' && { x: at.x - .075 }), ...(e.align === 'right' && { x: at.x - .15 }), fontFace: family(e), fontSize: Math.round(e.size * 7.2) / 10, bold: e.weight !== 'regular', color: bare(e.colour), align: e.align, valign: e.valign, margin: 0, lineSpacingMultiple: e.size > 70 ? .85 : 1, fit: 'none' });
-    }
-    if (e.kind === 'code' || e.img) {                                // drawn on its own, then placed as a picture
-      const c = document.createElement('canvas'), k = 2, only = { ...e, x: 0, y: 0, rotate: 0 }; c.width = Math.round(e.w * k); c.height = Math.round(e.h * k); const x = c.getContext('2d'); x.scale(k, k);
-      if (e.kind === 'code') code(x, spec.event.link, only);
-      else {
-        const r = e.img.naturalWidth / e.img.naturalHeight, cover = e.kind === 'photo' && e.fit === 'cover', wide = r > e.w / e.h, w = wide === cover ? e.h * r : e.w, h = wide === cover ? e.h : e.w / r;
-        if (e.radius) { x.beginPath(); x.roundRect(0, 0, e.w, e.h, Math.min(e.radius, e.w / 2, e.h / 2)); x.clip(); }
-        x.drawImage(e.img, (e.w - w) / 2, (e.h - h) / 2, w, h);
-      }
-      slide.addImage({ data: c.toDataURL('image/png'), ...at, transparency: fill.transparency });
-    }
-  }
-  return file.write({ outputType: 'blob' });
 }
