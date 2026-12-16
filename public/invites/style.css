@@ -1,0 +1,9 @@
+input[type=date], input[type=time] { width: 100%; font: inherit; color: inherit; padding: 9px 8px; border: 2px solid #7b8894; border-radius: 8px; background: #fff; min-width: 0; }
+.when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; margin-top: 12px; } .when label { display: grid; gap: 8px; min-width: 0; }
+.stagebox { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; transition: opacity .3s; } .stagebox.busy { opacity: .45; }
+.sheet { position: relative; width: min(100cqw, 100cqh * var(--ratio, .707)); aspect-ratio: var(--ratio, .707); box-shadow: 0 10px 34px rgba(23,33,43,.25); }
+canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+#picked { position: absolute; border: 3px solid #f0a500; border-radius: 6px; pointer-events: none; }
+.facts { font-size: 15px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; }
+dialog ol { padding-left: 22px; display: grid; gap: 8px; margin-bottom: 8px; } dialog a.plain { padding: 0; border: 0; color: var(--go); text-decoration: underline; }
+@media (max-width: 860px) { .side { height: 80dvh; } .stagebox { min-height: 60dvh; } }

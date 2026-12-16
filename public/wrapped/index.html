@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make your Wrapped</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="panel">
+  <a class="home" href="/">← All tools</a>
+  <h1>Make your Wrapped</h1>
+
+  <form id="form">
+    <p class="intro">Tell us what you did this year. We’ll turn it into a page people can scroll through on their phones.</p>
+
+    <label for="org">What’s your council or group called?</label>
+    <input id="org" required maxlength="80" autocomplete="organization">
+
+    <label for="told">What did you achieve this year?</label>
+    <p class="hint" id="toldhint">Paste or type it all here. A list, rough notes or part of a report is fine: we’ll sort it out.</p>
+    <textarea id="told" rows="9" required maxlength="20000" aria-describedby="toldhint" placeholder="For example:&#10;Opened 3 new playgrounds, over 900 people came to the opening day&#10;The evening bus is back&#10;Best small library in the county"></textarea>
+
+    <p class="label">Photos <span class="opt">optional</span></p>
+    <p class="hint" id="photohint" hidden>Say which achievement each photo goes with.</p>
+    <div id="photos"></div>
+    <label class="file quiet"><span id="addphotos">Add photos</span><input type="file" id="photofile" accept="image/*" multiple></label>
+
+    <div class="photos" id="logobox"></div>
+    <label class="file quiet">Add your logo <span class="opt">optional</span><input type="file" id="logo" accept="image/*"></label>
+  </form>
+
+  <section id="chat" hidden aria-label="Changes">
+    <div id="log" role="log"></div>
+    <form id="change">
+      <label for="ask">What would you like to change?</label>
+      <p class="hint" id="where"></p>
+      <textarea id="ask" rows="3" maxlength="1000" required placeholder="For example: make this page about the volunteers, or add a cat in the corner"></textarea>
+      <div class="photos" id="newphotos"></div>
+      <div class="row">
+        <button class="main">Make this change</button>
+        <label class="file quiet">Add a photo<input type="file" id="changephoto" accept="image/*" multiple></label>
+        <button type="button" class="quiet" id="undo">Undo</button>
+      </div>
+    </form>
+  </section>
+
+  <details id="look" open>
+    <summary>Colours and style</summary>
+    <fieldset><legend>Colour scheme</legend><div class="schemes" id="schemes"></div></fieldset>
+    <div class="own" id="own" hidden>
+      <label>Main <input type="color" name="brand"></label>
+      <label>Second <input type="color" name="accent"></label>
+      <label>Highlight <input type="color" name="highlight"></label>
+    </div>
+    <fieldset><legend>Lettering</legend><div class="pills">
+      <label><input type="radio" name="font" value="modern"> Modern</label><label style="font-family:Nunito,ui-rounded"><input type="radio" name="font" value="rounded"> Rounded</label><label style="font-family:Georgia,serif"><input type="radio" name="font" value="classic"> Classic</label></div></fieldset>
+    <fieldset><legend>Decorations</legend><div class="pills">
+      <label><input type="radio" name="decor" value="shapes"> Confetti</label><label><input type="radio" name="decor" value="snow"> Snow</label><label><input type="radio" name="decor" value="none"> None</label></div></fieldset>
+    <fieldset><legend>Opening</legend><div class="pills"><label><input type="checkbox" id="openon"> Add an opening people tap to start</label></div>
+      <div id="openbox" hidden>
+        <label for="opentext">What should it be?</label>
+        <p class="hint" id="openhint">Say what people see first, and what happens when they tap it.</p>
+        <textarea id="opentext" rows="3" maxlength="1000" aria-describedby="openhint" placeholder="For example: a big red bus that drives away"></textarea>
+        <div class="row"><button type="button" class="main" id="openmake">Make this opening</button><button type="button" class="quiet" id="openshow">Show me an example</button></div>
+        <div id="openeg" hidden><p>“<span id="egtext"></span>”</p><p class="hint">It’s in the preview now: tap it to see what happens. It works because it says what you see first and what happens next.</p>
+          <div class="row"><button type="button" class="quiet" id="openuse">Use this one</button><button type="button" class="text" id="openhide">Close the example</button></div></div>
+      </div></fieldset>
+    <div id="feelbox"><label for="feel">Describe the look you’d like <span class="opt">optional</span></label>
+    <textarea id="feel" rows="2" maxlength="500" placeholder="For example: warm and homely, like a village fete"></textarea></div>
+  </details>
+
+  <div class="actions">
+    <p id="status" role="status"></p>
+    <button class="main" form="form" id="makeit">Make my Wrapped</button>
+    <div id="share" hidden>
+      <button type="button" class="main" id="publish">Share it</button>
+      <button type="button" class="text" id="back">Change my answers and start again</button>
+    </div>
+    <p class="hint" id="privacy">Your words and photos are sent to an AI service to make the page. Only use photos you have permission to share.</p>
+  </div>
+</main>
+
+<section class="side" aria-label="Preview">
+  <div class="bar"><strong id="label"></strong>
+    <div class="pills"><label><input type="radio" name="view" value="phone" checked> Phone</label><label><input type="radio" name="view" value="wide"> Computer</label></div>
+    <button type="button" class="quiet" id="replay">Play from the start</button></div>
+  <div class="screen" id="screen"><iframe id="preview" title="Preview of your Wrapped"></iframe></div>
+</section>
+<dialog id="sharing" aria-labelledby="sharehead">
+  <h2 id="sharehead">Your Wrapped is ready to share</h2>
+  <label for="link">This is its web address. Anyone with it can look.</label>
+  <div class="row"><input id="link" readonly><button type="button" class="main" id="copy">Copy</button></div>
+  <h3>Post it</h3>
+  <div class="row"><button type="button" class="quiet" id="native" hidden>Share…</button><a class="quiet" id="facebook" target="_blank" rel="noopener">Facebook</a><a class="quiet" id="whatsapp" target="_blank" rel="noopener">WhatsApp</a><a class="quiet" id="email">Email</a></div>
+  <h3>Print it</h3>
+  <p>A poster with a code people can scan, for noticeboards, libraries and newsletters.</p>
+  <button type="button" class="quiet" id="poster">Download the poster</button>
+  <h3>Put it on your website</h3>
+  <p>If someone else looks after your website, send them this.</p>
+  <button type="button" class="quiet" id="webteam">Copy a message for them</button>
+  <div class="row foot"><button type="button" class="text" id="unpublish">Take my page down</button><form method="dialog"><button class="main">Done</button></form></div>
+</dialog>
+<script src="/shared/qrcode.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

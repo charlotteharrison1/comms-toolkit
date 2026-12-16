@@ -1,0 +1,357 @@
+@import url(fonts.css);
+/* ---------- Palette: defaults. renderWrapped() sets brand/teal/teal-d/berry* from the two colours in the spec ---------- */
+:root {
+  --brand: #00b1b0; --teal: #00777a; --teal-d: #00505a; --navy: #13263a;
+  --berry: #e4003b; --berry-d: #b0002e; --berry-l: #ff4d6d;
+  --holly: #1d6b4a; --holly-l: #4fb382;
+  --gold: #e9b44c; --gold-l: #ffd98a;
+  --snow: #f8f5ef; --mint: #a7dccd; --blush: #ffd6d9;
+  --ink: #17212b;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--navy); color: var(--ink); font-family: var(--font, "Space Grotesk"), system-ui, sans-serif; overflow-x: hidden; }
+body.locked { overflow: hidden; }
+
+/* ---------- Opening: the organisation name as tiles. Hover lifts them; a click blows them apart ---------- */
+#intro {
+  position: fixed; inset: 0; z-index: 10; overflow: hidden;
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, var(--berry), var(--berry-d));
+  transition: opacity .25s ease .38s;
+}
+.open #intro { opacity: 0; pointer-events: none; }
+.unwrap {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: none; font: inherit; color: #fff;
+  cursor: pointer; display: grid; place-content: center; justify-items: center; gap: clamp(18px, 4svh, 36px);
+}
+/* one row of tiles per word; --cols is the longest word, so it always fits */
+.tiles { --h: min(calc(84vw / var(--cols) / 1.1), calc(46svh / var(--rows) / 1.1), 92px); --g: calc(var(--h) * .1); display: grid; gap: var(--g); justify-items: center; }
+.tiles .word { display: flex; gap: var(--g); }
+.tiles .tile { width: var(--h); height: var(--h); }
+.tile { display: block; }   /* fixed hit area, so a lifted tile never slips out from under the pointer */
+.tile i {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: calc(var(--h) * .1);
+  background: #fff; color: var(--teal); font: normal 600 calc(var(--h) * .7)/1 var(--font, "Space Grotesk"), sans-serif;
+  box-shadow: 0 6px 14px rgba(0,0,0,.2);
+  transition: transform .28s cubic-bezier(.2,1.4,.4,1), box-shadow .28s;
+  animation: arrive .6s cubic-bezier(.2,1.2,.4,1) calc(var(--i) * .05s) backwards;
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(40px) rotate(calc(var(--tilt) * -2)); } }
+@media (hover: hover) {
+  .tile:hover i { transform: translateY(-16%) rotate(var(--tilt)); box-shadow: 0 22px 30px rgba(0,0,0,.3); }
+  .tile:has(+ .tile:hover) i, .tile:hover + .tile i { transform: translateY(-5%) rotate(calc(var(--tilt) * .3)); box-shadow: 0 12px 20px rgba(0,0,0,.24); }
+}
+/* the explosion: each tile flies off on its own line (set by the script), spinning, and fades */
+.open .tile i { animation: blast .7s cubic-bezier(.15,.75,.3,1) forwards; transition: none; }
+@keyframes blast { to { opacity: var(--op, 0); transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(var(--sc, .7)); } }
+/* an opening drawn by the AI: one picture cut into pieces (25 to burst, 2 for doors, otherwise whole) */
+.pieces { display: grid; grid-template: repeat(var(--r), 1fr) / repeat(var(--c), 1fr); width: min(82vw, 50svh); aspect-ratio: 1; pointer-events: none; }
+.pieces .tile { width: 100%; height: 100%; }
+.pieces .tile i { border-radius: 0; box-shadow: none; animation: none; background: var(--pic) no-repeat; background-size: calc(var(--c) * 100%) calc(var(--r) * 100%); }
+.pieces.doors { position: absolute; left: 50%; top: 50%; width: 100vmax; height: 100vmax; translate: -50% -50%; }
+.doors .wr, .doors .go-hint { position: relative; z-index: 1; }
+.doors .wr { padding: .5em .7em; border-radius: .4em; background: var(--teal-d); }
+.wr b { display: block; font-size: .62em; margin-bottom: .25em; text-wrap: balance; }
+.open .pieces .tile i { animation: blast .95s cubic-bezier(.5,.05,.3,1) forwards; }
+.open .pieces.burst .tile i { animation: blast .7s cubic-bezier(.15,.75,.3,1) forwards; }
+.open #intro.doors, .open #intro.lift, .open #intro.slide { background: none; transition: opacity .15s ease .8s; }   /* the first page shows through as they move */
+/* logo on a white card, so any logo is legible */
+.lab-logo { display: inline-block; padding: clamp(8px, 1.2svh, 12px) clamp(12px, 1.6vw, 18px); border-radius: 14px; background: #fff; box-shadow: 0 10px 24px rgba(0,0,0,.18); }
+.lab-logo img { display: block; height: clamp(38px, 6svh, 58px); width: auto; }
+.lab-logo.big { padding: clamp(12px, 2svh, 20px) clamp(16px, 2.4vw, 28px); border-radius: 20px; margin-bottom: 6px; }
+.lab-logo.big img { height: clamp(60px, 11svh, 110px); max-width: 70vw; object-fit: contain; }
+.wr { text-align: center; font: 600 clamp(30px, 6vw, 68px)/1 var(--font, "Space Grotesk"), sans-serif; letter-spacing: -.02em; }
+.wr span { color: var(--gold-l); }
+.go-hint { margin-top: 6px; padding: 10px 22px; border-radius: 999px; background: #fff; color: var(--berry); font-size: clamp(15px, 1.8vw, 19px); font-weight: 700; }
+.open #intro .wr, .open #intro .go-hint { opacity: 0; transform: scale(.9); transition: opacity .18s, transform .18s; }
+
+/* falling snow (intro, title and outro) */
+.snowfall { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.flake { position: absolute; top: -4%; width: var(--z); height: var(--z); border-radius: 50%; background: #fff; opacity: var(--o);
+  animation: fall var(--d) linear infinite; }
+@keyframes fall { to { transform: translate(var(--dx), 112svh); } }
+/* proper six-armed snowflakes drifting down and slowly turning (intro) */
+.xtal { position: absolute; top: -8%; width: var(--z); opacity: var(--o); animation: fall var(--d) linear infinite; }
+.xtal svg { display: block; width: 100%; height: auto; animation: spin var(--sd) linear infinite; filter: drop-shadow(0 0 3px rgba(255,255,255,.45)); }
+@keyframes spin { to { rotate: 360deg; } }
+
+/* ---------- Scroll scenes ----------
+   Each .scene is taller than the screen; its .stage pins while you scroll through it.
+   The script sets --p (0 → 1) on the scene and everything below animates from that. */
+.scene:not(.live) * { animation-play-state: paused !important; }
+.scene { position: relative; height: calc(var(--len, 200) * 1lvh); --p: 0; }   /* lvh to match the stage, or every scene's progress drifts on phones */
+/* the stage fills the largest viewport (toolbars hidden) so scenery reaches the bottom; the extra bottom padding keeps content centred in what's visible while the toolbars still show */
+.stage { --bars: calc(100lvh - 100svh); position: sticky; top: 0; height: 100lvh; overflow: hidden; display: grid; place-items: center; padding: 56px 16px calc(56px + var(--bars)); }
+.teal  { background: var(--teal); color: #fff; }
+.navy  { background: var(--navy); color: #fff; }
+.berry { background: var(--berry); color: #fff; }
+.holly { background: var(--holly); color: #fff; }
+.snow  { background: var(--snow); color: var(--ink); }
+.deep  { background: var(--teal-d); color: #fff; }
+
+.copy { position: relative; z-index: 2; max-width: 820px; display: grid; gap: 14px; justify-items: center; text-align: center; }
+.kicker { font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--berry); }
+.teal .kicker, .deep .kicker, .holly .kicker { color: var(--gold-l); }
+.navy .kicker { color: var(--mint); }
+.berry .kicker { color: var(--blush); }
+h2 { font-size: clamp(32px, 6vw, 72px); font-weight: 700; line-height: 1.02; letter-spacing: -.02em; text-wrap: balance; }
+.lede { font-size: clamp(17px, 1.9vw, 21px); line-height: 1.45; max-width: 40ch; text-wrap: pretty; }
+.huge { font-size: min(clamp(76px, 15vw, 180px), calc(min(86vw, 820px) / (var(--n, 4) * .6))); white-space: nowrap; font-weight: 700; line-height: .85; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.huge small { font-size: .32em; letter-spacing: -.01em; }
+.tonnes small { display: block; margin-top: .15em; }   /* own line from the start, so '100 tonnes' never re-wraps mid-count */
+.tonnes span { display: inline-block; min-width: 3ch; }
+.snow .huge { color: var(--berry); }
+.navy .huge { color: var(--gold-l); }
+.over { font-size: clamp(20px, 3vw, 30px); font-weight: 700; margin-bottom: -10px; }
+.note { font-size: 13px; opacity: .7; max-width: 60ch; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* reveal: fades/rises in between --a and --b of the scene's progress */
+.rv { --t: clamp(0, (var(--p) - var(--a, 0)) / (var(--b, .15) - var(--a, 0)), 1); opacity: var(--t); transform: translateY(calc((1 - var(--t)) * 32px)); }
+
+.split { position: relative; z-index: 2; width: 100%; max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 6vw, 80px); align-items: center; }   /* minmax: columns never resize as counters grow */
+.split .copy { justify-items: start; text-align: left; }
+@media (max-width: 760px) {
+  .split { grid-template-columns: 1fr; gap: 20px; }
+  .split .copy { justify-items: center; text-align: center; }
+  .stage { padding: 40px 16px calc(40px + var(--bars)); }
+}
+
+/* 1 · title: snowflakes and stars drift at different speeds as you scroll */
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.cf { position: absolute; transform: translateY(calc(var(--p) * var(--s) * -1vh)) rotate(calc(var(--p) * var(--r) * 1deg)); }
+.cf svg { display: block; animation: bob var(--d) ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-14px) rotate(16deg); } }
+.intro-logo { display: block; height: clamp(54px, 8vw, 92px); width: auto; margin-bottom: 8px; }
+.hint { position: absolute; bottom: calc(clamp(16px, 4svh, 40px) + var(--bars)); left: 50%; translate: -50% 0; z-index: 2; display: grid; justify-items: center; gap: 2px;
+  color: var(--gold-l); font: 600 clamp(34px, 6vw, 64px)/1 var(--font, "Space Grotesk"), sans-serif; letter-spacing: -.02em; text-shadow: 0 2px 12px rgba(0,40,45,.35); transition: opacity .2s; }
+.hint.gone { opacity: 0; }
+/* keep-going arrow on every page after the title: white disc so it reads on any background */
+.more { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 5; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; color: var(--berry); box-shadow: 0 6px 18px rgba(0,0,0,.2); pointer-events: none;
+  opacity: 0; transform: translateY(10px); transition: opacity .3s, transform .3s; }
+.more.on { opacity: .92; transform: none; }
+.more svg { width: 24px; animation: nudge 1.2s ease-in-out infinite; }   /* set from the real scroll position, so phone toolbars can't make it start faded */
+.hint svg { width: clamp(40px, 6vw, 64px); height: auto; animation: nudge 1.2s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateY(35%); } }
+
+/* 2 · homes: the whole screen fills up with houses, behind a card holding the text */
+.estate { position: absolute; inset: 0; display: grid; align-content: center; justify-content: center; gap: 4px; }
+.hs { --t: clamp(0, (var(--p) - var(--pi)) / .05, 1); --e: calc(1 - (1 - var(--t)) * (1 - var(--t)));
+  width: 100%; aspect-ratio: 1; transform-origin: 50% 100%; transform: scale(calc(var(--sz) * var(--e))); opacity: min(1, calc(var(--t) * 4));
+  clip-path: polygon(50% 4%, 100% 46%, 88% 46%, 88% 100%, 12% 100%, 12% 46%, 0 46%);
+  background: linear-gradient(#fff, #fff) 50% 100% / 18% 30% no-repeat, linear-gradient(var(--gold-l), var(--gold-l)) 28% 64% / 14% 14% no-repeat,
+              linear-gradient(var(--gold-l), var(--gold-l)) 72% 64% / 14% 14% no-repeat, linear-gradient(var(--roof) 0 46%, var(--c) 46%); }
+.card { position: relative; z-index: 2; padding: clamp(22px, 4vw, 40px) clamp(22px, 5vw, 56px); border-radius: 28px; background: var(--snow); box-shadow: 0 24px 60px rgba(19,38,58,.25); }
+
+/* 3 · rough sleeping: windows light up along a street under the moon */
+.stage.top { place-items: start center; padding-top: clamp(56px, 13svh, 120px); }
+.street { position: absolute; left: 0; right: 0; bottom: 0; height: 50svh; }
+.street svg { display: block; width: 100%; height: 100%; }
+.wl { fill: var(--gold-l); opacity: clamp(0, (var(--p) - var(--pi)) * 30, 1); }
+.wg { fill: var(--gold); opacity: calc(clamp(0, (var(--p) - var(--pi)) * 30, 1) * .25); }
+@media (max-width: 760px) { .street { height: 42svh; } .stage .moon { top: 36%; right: 9%; } }
+.stars { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 28% 72%, #fff, transparent), radial-gradient(2px 2px at 82% 22%, #fff, transparent),
+              radial-gradient(1px 1px at 64% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 90% 68%, #fff, transparent), radial-gradient(1px 1px at 6% 86%, #fff, transparent),
+              radial-gradient(1.5px 1.5px at 46% 90%, #fff, transparent), radial-gradient(1px 1px at 38% 8%, #fff, transparent); opacity: .7; }
+.star { position: absolute; width: var(--z); height: var(--z); border-radius: 50%; background: #fff; opacity: var(--o); }
+.star.tw { animation: tw var(--d) ease-in-out infinite alternate; }
+@keyframes tw { to { opacity: .12; } }
+.moon { position: absolute; right: 9%; top: 24%; width: clamp(60px, 7.5vw, 100px); filter: drop-shadow(0 0 22px rgba(255,217,138,.35)); aspect-ratio: 1; border-radius: 50%; box-shadow: inset -14px 8px 0 0 var(--gold-l); transform: translateY(calc(var(--p) * -6vh)); }
+
+/* 4 · child poverty: the count lands with a burst */
+.hit { position: relative; display: inline-block; isolation: isolate; }
+.hit .boom { z-index: -1; }
+.hit.go { animation: punch .55s cubic-bezier(.2,1.5,.4,1); }
+@keyframes punch { from { scale: 1.22; } to { scale: 1; } }
+
+/* 5 · Light + Flight: festoon lights switch on one by one */
+.lights, .lights svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wire { fill: none; stroke: #6b7c8e; stroke-width: 2; stroke-dasharray: 1px 1px; stroke-dashoffset: calc((1 - clamp(0, (var(--p) - var(--s)) / (var(--e) - var(--s)), 1)) * 1px); }
+.bulb { --on: clamp(0, (var(--p) - var(--pi)) * 40, 1); opacity: clamp(0, (var(--p) - var(--pi) + .03) * 40, 1); }
+.bulb .cap { fill: #8b98a6; }
+.bulb .lamp { fill: #2b3d52; }
+.bulb .lit { fill: var(--c); opacity: var(--on); }
+.bulb .glow { fill: var(--c); opacity: calc(var(--on) * .3); }
+
+/* 6 · CCTV: a city map; viewpoints and cameras pop onto its streets */
+.map { position: absolute; inset: 0; }
+.map svg { display: block; width: 100%; height: 100%; }
+.pin { transform-box: fill-box; transform-origin: center; transform: scale(calc(clamp(0, (var(--p) - var(--pi)) / .03, 1) * (1 + sin(clamp(0, (var(--p) - var(--pi)) / .03, 1) * 180deg) * .5))); }
+.card.mapcard { display: grid; gap: 12px; justify-items: center; max-width: 620px; }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 32px; margin-top: 4px; }
+.legend div { display: grid; justify-items: center; gap: 2px; }
+.legend .n { font-size: clamp(30px, 4.4vw, 48px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.legend .lbl { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.legend .lbl i { width: 12px; height: 12px; border-radius: 50%; background: var(--teal); }
+.legend .lbl i.cam { width: 16px; height: 16px; background: var(--berry); box-shadow: inset 0 0 0 4px var(--berry), inset 0 0 0 8px #fff; }
+
+/* 7 · gambling harms: typed headline, then the stamp lands */
+.typed { min-height: 1.05em; }
+.caret { display: inline-block; width: .08em; height: .85em; margin-left: .06em; vertical-align: -.06em; background: var(--gold); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.stamp {
+  --k: clamp(0, (var(--p) - .42) / .08, 1);
+  display: inline-block; padding: .2em .55em; border: 5px solid var(--berry-l); border-radius: 12px; color: var(--berry-l);
+  font-size: clamp(30px, 5.6vw, 64px); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; line-height: 1.05;
+  opacity: min(1, calc(var(--k) * 3)); transform: rotate(-6deg) scale(calc(2.2 - 1.2 * var(--k)));
+}
+.dots-bg { position: absolute; inset: 0; background: radial-gradient(rgba(233,180,76,.12) 1.5px, transparent 2px) 0 0 / 30px 30px; }
+
+/* 8 · a contract is stamped, then torn in two */
+.contract { position: relative; justify-self: center; width: min(340px, 70vw, 36svh); aspect-ratio: .76; }
+.sheet { position: absolute; inset: 0; filter: drop-shadow(0 16px 26px rgba(0,0,0,.28)); }
+.sheet .doc { position: absolute; inset: 0; background: #fff; color: var(--ink); border-radius: 6px; padding: 12% 11%; display: grid; align-content: start; gap: 5.5%; text-align: left; }
+.doc h3 { font-size: clamp(12px, 1.5vw, 16px); letter-spacing: .16em; text-transform: uppercase; }
+.doc p { font-size: clamp(11px, 1.2vw, 14px); opacity: .65; }
+.doc i { display: block; height: 7px; width: var(--w); border-radius: 4px; background: #e4e0d8; }
+.doc .stampx { position: absolute; left: 50%; top: 58%; translate: -50% -50%; --k: clamp(0, (var(--p) - .3) / .07, 1);
+  padding: .1em .45em; border: 4px solid var(--berry); border-radius: 8px; color: var(--berry); font-size: clamp(26px, 4vw, 44px); font-weight: 700; letter-spacing: .08em;
+  opacity: min(1, calc(var(--k) * 3)); transform: rotate(-12deg) scale(calc(2 - var(--k))); }
+.sheet.l { --k: clamp(0, (var(--p) - .48) / .26, 1); clip-path: polygon(0 0, 52% 0, 48% 10%, 53% 20%, 47% 30%, 52% 40%, 48% 50%, 53% 60%, 47% 70%, 52% 80%, 48% 90%, 51% 100%, 0 100%);
+  transform: translateX(calc(var(--k) * -22%)) rotate(calc(var(--k) * -9deg)); transform-origin: 0 100%; }
+.sheet.r { --k: clamp(0, (var(--p) - .48) / .26, 1); clip-path: polygon(52% 0, 100% 0, 100% 100%, 51% 100%, 48% 90%, 52% 80%, 47% 70%, 53% 60%, 48% 50%, 52% 40%, 47% 30%, 53% 20%, 48% 10%);
+  transform: translateX(calc(var(--k) * 22%)) rotate(calc(var(--k) * 9deg)); transform-origin: 100% 100%; }
+
+/* 9 · food waste: ten 10-tonne weights drop onto a scale and the needle swings to 100 */
+.scale { justify-self: center; width: min(340px, 72vw, 40svh); overflow: visible; }
+.wt { --t: clamp(0, (var(--p) - var(--pi)) / .05, 1); transform: translateY(calc((1 - var(--t)) * (1 - var(--t)) * -420px)); opacity: min(1, calc(var(--t) * 5)); }
+@media (max-width: 760px) { .scale { width: min(64vw, 30svh); } }
+.plat { transform: translateY(calc(clamp(0, (var(--p) - .26) / .54, 1) * 6px)); }
+.needle { transform-box: view-box; transform-origin: 150px 284px; transform: rotate(calc(-120deg + clamp(0, (var(--p) - .26) / .54, 1) * 240deg)); }
+
+/* 10 · Green Flag parks: three flags run up their poles */
+.parks { display: flex; justify-content: center; gap: clamp(28px, 8vw, 100px); margin-top: 16px; }
+.park { align-self: start; display: grid; justify-items: center; gap: 10px; width: clamp(90px, 18vw, 180px); }
+.pole { --k: clamp(0, (var(--p) - var(--a)) / .14, 1); --e: calc(1 - (1 - var(--k)) * (1 - var(--k))); position: relative; width: 6px; height: clamp(90px, 18svh, 170px); border-radius: 3px; background: #9aa1a8; }
+.pole::before { content: ""; position: absolute; left: -4px; top: -10px; width: 14px; height: 14px; border-radius: 50%; background: var(--gold); }
+.flag { position: absolute; left: 6px; top: calc((1 - var(--e)) * (100% - clamp(36px, 5vw, 54px))); width: clamp(54px, 8vw, 84px); height: clamp(36px, 5vw, 54px); }
+.flag svg { display: block; width: 100%; height: 100%; transform-origin: 0 50%; animation: wave 1.8s ease-in-out infinite alternate; }
+@keyframes wave { to { transform: skewY(-4deg) scaleX(.94); } }
+.park b { font-size: clamp(15px, 1.9vw, 21px); text-align: center; line-height: 1.2; padding: .35em .8em; border-radius: 14px; background: #fff; white-space: nowrap; color: var(--holly); box-shadow: 0 4px 14px rgba(19,38,58,.14); opacity: min(1, calc((var(--p) - var(--a) - .08) * 10)); }
+@media (max-width: 760px) { .park b { white-space: normal; } }
+/* the park itself: sky, sun, clouds, hills, trees, a picnic table and families strolling in */
+.sky { position: absolute; inset: 0; pointer-events: none; }
+.stage.parkland { background: linear-gradient(#d4edf3, #eef8f2 60%, var(--snow)); }
+.sun { position: absolute; right: 7%; top: 7%; width: clamp(80px, 10vw, 150px); overflow: visible;
+  transform: translateY(calc((1 - clamp(0, var(--p) / .2, 1)) * 50px)); opacity: clamp(0, var(--p) * 8, 1); }
+.sun .rays { transform-box: fill-box; transform-origin: center; transform: rotate(calc(var(--p) * 140deg)); }
+.cloud { position: absolute; left: var(--x); top: var(--y); width: var(--w); transform: translateX(calc((var(--p) - .5) * var(--s) * 1vw)); }
+.trail { position: absolute; inset: 0; width: 100%; height: 100%; }
+.land { position: absolute; left: 0; right: 0; bottom: 0; height: 26svh; pointer-events: none; }
+.hill { position: absolute; bottom: 0; left: var(--l); width: var(--w); height: var(--h); border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: var(--c); }
+.tree { position: absolute; bottom: var(--tb, -2%); left: var(--x); width: var(--w); transform: translateX(-50%) translateY(calc((1 - clamp(0, (var(--p) - var(--pi)) / .12, 1)) * 100%)); }
+.thing { --k: clamp(0, (var(--p) - var(--pi)) / .16, 1); --e: calc(1 - (1 - var(--k)) * (1 - var(--k)));
+  position: absolute; bottom: var(--b); left: var(--x); width: var(--w); opacity: min(1, calc(var(--k) * 4));
+  transform: translateX(calc((1 - var(--e)) * var(--from, 0) * 1vw)) translateY(calc((1 - var(--e)) * var(--rise, 0) * 1px)); }
+.thing svg { display: block; width: 100%; overflow: visible; }
+.hop { transform-box: fill-box; transform-origin: 50% 100%; animation: hop .45s ease-in-out infinite alternate; }
+@keyframes hop { to { transform: translateY(-5px); } }
+@media (max-width: 760px) {
+  .land { height: 22svh; } .tree.far, .tree.back.far, .thing.far, .cloud.far { display: none; }
+  .sun { right: 4%; top: 2.5%; width: 70px; }
+  .thing.picnic { --x: 3% !important; --w: 96px !important; } .thing.fam1 { --x: 50% !important; --w: 130px !important; }
+}
+
+/* 11 · EV chargers: a battery charges as the count climbs */
+.battery { position: relative; justify-self: center; width: min(380px, 74vw); height: clamp(100px, 15svh, 150px); border: 8px solid var(--snow); border-radius: 26px; padding: 8px; margin-top: 10px; }
+.battery::after { content: ""; position: absolute; right: -24px; top: 30%; bottom: 30%; width: 14px; border-radius: 0 8px 8px 0; background: var(--snow); }
+/* five cells, like a phone battery: each one charges in turn (filling left to right), then the next starts */
+.charge { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; height: 100%; }
+.charge i { border-radius: 10px; background: rgba(255,255,255,.1); overflow: hidden; }
+.charge i::after { content: ""; display: block; height: 100%; background: linear-gradient(90deg, var(--holly-l), var(--mint));
+  transform-origin: left; transform: scaleX(clamp(0, (var(--p) - var(--pi)) / .104, 1)); }
+.bolt { position: absolute; left: 50%; top: 50%; width: 22%; translate: -50% -50%; filter: drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
+
+/* 12 · domestic abuse: a quiet award settles on the middle home of the row */
+.award { position: relative; justify-self: center; width: min(540px, 90vw, 62svh); aspect-ratio: 452 / 200; }
+.award .home { position: absolute; inset: 0; }
+.rosette { --k: clamp(0, (var(--p) - .3) / .16, 1); --e: calc(1 - (1 - var(--k)) * (1 - var(--k)) * (1 - var(--k)));
+  position: absolute; left: 53%; bottom: -6%; width: 20%;   /* on the middle house's lower right corner */ opacity: min(1, calc(var(--k) * 3)); transform: rotate(calc((1 - var(--e)) * -40deg + 8deg)) scale(calc(.6 + .4 * var(--e))); }
+.smaller { font-size: clamp(30px, 3.9vw, 54px); }   /* long sentence: at full h2 size it ran to 8 lines and pushed the helpline off short laptop screens */
+.help { font-size: 14px; max-width: 46ch; padding: 10px 14px; border-radius: 12px; background: #fff; box-shadow: 0 6px 18px rgba(0,119,122,.12); }
+.help a { color: var(--teal); font-weight: 700; }
+
+/* 13 · Safe Havens: a network of safe places grows out from the middle */
+.net { position: absolute; inset: 0; width: 100%; height: 100%; }
+.net line { stroke: rgba(255,255,255,.24); stroke-width: 2; stroke-dasharray: 1px 1px; stroke-dashoffset: calc((1 - clamp(0, (var(--p) - var(--pi)) * 8, 1)) * 1px); }
+.node { transform: scale(clamp(0, (var(--p) - var(--pi)) * 10, 1)); }
+.halo { animation: halo var(--d) ease-out infinite; }
+@keyframes halo { from { transform: scale(.4); opacity: .4; } to { transform: scale(1); opacity: 0; } }
+.glow::before { content: ""; position: absolute; inset: -18% -16%; z-index: -1; background: radial-gradient(closest-side, var(--teal-d) 58%, rgba(0,80,90,0)); }
+
+/* impacts: an expanding ring, rays and confetti from one point (built by makeBoom, fired by adding .go) */
+.boom-layer { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.boom { position: absolute; left: var(--x, 50%); top: var(--y, 50%); width: 0; height: 0; pointer-events: none; }
+.boom .ring { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%; border: 10px solid var(--c); opacity: 0; }
+.boom.go .ring { animation: ring .75s cubic-bezier(.1,.7,.3,1) var(--dl) both; }
+@keyframes ring { 0% { transform: scale(.1); opacity: 1; } 100% { transform: scale(var(--sz)); opacity: 0; border-width: 1px; } }
+.boom .ray { position: absolute; left: -3px; top: 0; width: 6px; height: calc(var(--k) * 44px); border-radius: 3px; background: var(--c); transform-origin: 50% 0; opacity: 0; }
+.boom.go .ray { animation: ray .6s cubic-bezier(.15,.7,.3,1) both; }
+@keyframes ray {
+  0%   { opacity: 1; transform: rotate(var(--a)) translateY(calc(var(--k) * 24px)) scaleY(.2); }
+  40%  { opacity: 1; transform: rotate(var(--a)) translateY(calc(var(--k) * 70px)) scaleY(1); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--k) * 150px)) scaleY(.2); }
+}
+.boom .bit { position: absolute; width: 10px; height: 16px; border-radius: 2px; background: var(--c); opacity: 0; }
+.boom.go .bit { animation: fly 1.6s cubic-bezier(.12,.75,.3,1) var(--dl) both; }
+@keyframes fly {
+  0%   { opacity: 1; transform: translate(0, 0) rotate(0); }
+  55%  { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--rr)); }
+  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) + 40vh)) rotate(calc(var(--rr) * 2)); }
+}
+
+
+
+/* ---------- additions for the toolkit ---------- */
+@media (min-width: 761px) { .split .huge { font-size: min(15vw, 180px, calc(min(1100px, 100vw - 32px) * .46 / (var(--n, 4) * .6))); } }
+.card .huge { font-size: min(clamp(76px, 15vw, 180px), calc(72vw / (var(--n, 4) * .6))); }
+.long { font-size: clamp(27px, 3.9vw, 54px); }
+.emoji { display: grid; place-items: center; font-size: 38px; line-height: 1; transform: scale(calc(var(--sz) * clamp(0, (var(--p) - var(--pi)) / .05, 1))); }
+.medal { justify-self: center; width: min(300px, 60vw, 34svh); overflow: visible; }
+.medal g { --k: clamp(0, (var(--p) - .2) / .2, 1); transform-box: view-box; transform-origin: 60px 60px; transform: rotate(calc((1 - var(--k)) * -50deg)) scale(calc(.5 + .5 * var(--k))); opacity: min(1, calc(var(--k) * 3)); }
+/* drawings made by the AI: a main picture, or a sticker in a corner */
+.drawing img { display: block; width: 100%; max-height: 62svh; object-fit: contain; }
+.sticker { position: absolute; z-index: 3; width: clamp(84px, 20vmin, 190px); pointer-events: none; }
+.sticker img { display: block; width: 100%; max-height: 26svh; object-fit: contain; }
+.sticker.bottom-left, .sticker.bottom-right { bottom: calc(14px + var(--bars)); }
+.sticker.top-left, .sticker.top-right { top: 14px; }
+.sticker.bottom-left, .sticker.top-left { left: 14px; }
+.sticker.bottom-right, .sticker.top-right { right: 14px; }
+@media (max-width: 760px) { .drawing img { max-height: 40svh; } }
+
+/* title and thank-you pages: big type over big circles */
+.geo { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.geo i { position: absolute; width: var(--d); height: var(--d); border-radius: 50%; }
+.g1 { --d: 86vmax; right: -26vmax; bottom: -46vmax; background: var(--berry); transform: translateY(calc(var(--p) * -34vh)); }
+.g2 { --d: 25vmin; right: 12vw; top: 9vh; background: var(--gold); transform: translateY(calc(var(--p) * -60vh)); }
+.g3 { --d: 46vmin; left: -20vmin; bottom: -14vmin; border: 7vmin solid var(--teal-d); transform: translateY(calc(var(--p) * -16vh)); }
+.hero { position: relative; z-index: 2; width: 100%; max-width: 1100px; display: grid; gap: 10px; justify-items: start; text-align: left; transform: translateY(calc(var(--p) * -26vh)); }
+.hero-org { font-size: clamp(30px, 5.4vw, 72px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; max-width: 20ch; text-wrap: balance; }
+.hero-org.short-name { font-size: clamp(44px, 8.2vw, 108px); }
+.hero-org.long-name { font-size: clamp(26px, 3.8vw, 50px); max-width: 26ch; }
+.hero h1 { font-weight: 800; letter-spacing: -.04em; line-height: .86; }
+.hero h1 b { display: block; font-size: clamp(52px, 10vw, 128px); line-height: 1; }
+.hero h1 span { display: block; color: var(--gold-l); font-size: min(calc(88vw / (var(--y) * .56)), 40svh, calc(1080px / (var(--y) * .56)), 330px); }
+.grow { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; border-radius: 50%; background: var(--teal); transform: scale(calc(.12 + .88 * clamp(0, (var(--p) - .05) / .45, 1))); }
+.geo.end i { transform: scale(clamp(0, (var(--p) - .35) / .2, 1)); }
+.stage .stamp { margin-top: 14px; }
+.finale h2 { font-size: clamp(60px, 13vw, 170px); font-weight: 800; letter-spacing: -.04em; line-height: .9; color: var(--gold-l); }
+.finale .sign { font-weight: 700; font-size: clamp(17px, 1.9vw, 21px); }
+
+/* photos: cards that fly in and settle */
+.snaps { display: grid; gap: 12px; justify-items: center; align-items: center; width: 100%; }
+.snaps.n2, .snaps.n3 { grid-template-columns: 1fr 1fr; }
+.snaps.n3 .snap:first-child { grid-column: span 2; }
+.snap { --k: clamp(0, (var(--p) - var(--pi)) / .18, 1); --e: calc((1 - var(--k)) * (1 - var(--k))); margin: 0; padding: 8px; border-radius: 6px; background: #fff; box-shadow: 0 16px 34px rgba(0,0,0,.26);
+  opacity: min(1, calc(var(--k) * 4)); transform: translate(calc(var(--e) * var(--fx)), calc(var(--e) * 40vh)) rotate(calc(var(--rot) + var(--e) * 24deg)); }
+.snap img { display: block; max-width: 100%; max-height: 54svh; border-radius: 2px; }
+.snaps.n2 img, .snaps.n3 img { aspect-ratio: 4 / 3; object-fit: cover; max-height: 28svh; }
+@media (max-width: 760px) { .snap img { max-height: 36svh; } .snaps.n2 img { max-height: 24svh; } .snaps.n3 img { max-height: 17svh; } }
+
+/* reduced motion: loops play once (never sped up), automatic flourishes are skipped; scroll-linked motion stays */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-iteration-count: 1 !important; }
+  .tile i { animation: none !important; }
+  .snowfall { display: none; }
+}

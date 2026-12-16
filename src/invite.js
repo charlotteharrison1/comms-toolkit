@@ -1,0 +1,125 @@
+// An event invite is data too: a list of things placed on a page 1000 units wide. public/invites/render.js draws it.
+import { colour, drawing, figures, isId, list, obj, str, strangers, text } from './spec.js';
+
+export const SIZES = { poster: 1414, square: 1000, story: 1778 };   // heights
+const KINDS = ['text', 'box', 'circle', 'picture', 'photo', 'code'], FONTS = ['modern', 'rounded', 'classic'], WEIGHTS = ['regular', 'bold', 'heavy'];
+const INKS = ['main', 'second', 'highlight', 'pale', 'dark', 'white'];
+const num = { type: 'number' }, one = values => ({ type: 'string', enum: values });
+
+export const INVITE_SCHEMA = obj({
+  reply: str,
+  event: obj({ name: str, date: str, start: str, end: str, place: str, link: str }), summary: str,
+  brand: str, accent: str, highlight: str, font: one(FONTS), background: str,
+  elements: list(obj({
+    kind: one(KINDS), x: num, y: num, w: num, h: num, rotate: num, colour: str, opacity: num, radius: num,
+    text: str, size: num, weight: one(WEIGHTS), font: one(['same', ...FONTS]), align: one(['left', 'center', 'right']), valign: one(['top', 'middle', 'bottom']),
+    svg: str, photo: str, fit: one(['cover', 'contain']),
+  })),
+});
+
+export const INVITE_SYSTEM = `You are an excellent poster designer making event invites for a local council or community group. The person you are working for has no design or technical background. The invite is shared online and may be printed.
+
+You return a list of elements placed on a page 1000 units wide; the height is given (poster 1414, square 1000, story 1778). Later elements are drawn on top of earlier ones. x and y are the top left corner.
+
+Facts
+- Use only what you are told. Never invent or change a date, time, place, price, name or promise. If something isn't given, leave it out.
+- The invite must show the event's name, when it is, and where it is. Copy the weekday, date and times from "when" exactly. Include other notes only if people need them to decide or to turn up, cut down to a few words.
+- event: return the details unchanged, unless a change request alters them; then update them (date YYYY-MM-DD, start and end HH:MM or empty) and the words on the invite together, with the right weekday.
+- summary: one or two plain sentences describing the event, for the web page that goes with the invite.
+- If the organisation is a council, stay neutral: no party or politician.
+
+Design
+- One clear idea, with a single dominant element: usually the event's name set very large, or one big illustration. Then the date, then the place. At most 5 blocks of text. Most people see this on a phone, so nothing smaller than size 30, and the date and place at least 44.
+- Be bold and specific to this event. Do not default to centred text on a plain background. Ideas: a huge illustration cropped by the edge with text in the clear space; the name stacked one word per line down the left; a photo filling the top half with a coloured panel below; big overlapping flat shapes with text sitting inside one of them; a ticket, sign or label drawn as the background with the words on it.
+- Keep text at least 60 from every edge and at least 30 from other text. Shapes, photos and illustrations can run off the edges. Text blocks must never overlap each other, and nothing may be drawn over text. Line things up: use one or two left edges.
+- text: h must be big enough for every line (lines x size x 1.2). Text that doesn't fit is shrunk automatically, so leave room. Use \\n to choose line breaks in big titles. size is the letter height: 110-240 for a title, 44-80 for date and place. weight heavy for titles.
+- box (radius rounds its corners) and circle (w and h equal) are flat shapes. photo shows an uploaded photo by id: cover fills the space, contain shows all of it. Use every photo given. If there is a logo, place it once with contain, about 150-260 wide, on a white box if the background is dark or busy.
+- picture is your own illustration in svg: one complete <svg xmlns="http://www.w3.org/2000/svg" viewBox="..."> under 8000 characters whose viewBox has the same proportions as w and h. Flat, rounded, friendly shapes, colours that suit the scheme, transparent background, no words, no outlines, no animation, no filters, no links. Draw something recognisable for this event, carefully joined up. Most invites should have one good illustration unless a photo does that job.
+- code is a square QR code of the booking link: only if there is a link, at least 170 wide, with a short text beside it such as "Scan to book".
+- colour is one of ${INKS.join(', ')}, or #rrggbb when you need something else. main, second and highlight come from the colour scheme, so prefer them: the person can then switch schemes. main and second are dark enough for white text. background is a colour too.
+- brand, accent, highlight: use the colours given exactly. If it says "choose for me", choose a distinctive scheme that suits the event and the feel. font: as given. An element's font is "same" unless it should differ.
+- Fill in fields an element doesn't use with "", 0, opacity 1, or the first option. opacity is 0 to 1. rotate is in degrees, usually 0.
+
+Changes
+- Given a current invite and a change request, return the whole invite with only that change made and everything else identical. Move or resize neighbours only if needed to make room. "Bigger" means clearly bigger, about 1.5 times.
+- Any visual request is possible, so do it rather than explaining why not. If a part truly can't be done, do the nearest thing and say so.
+- reply: one or two short friendly sentences saying what you did. Never mention elements, SVG, units, fields or anything technical.`;
+
+const day = v => /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v) ? v : '';
+const clock = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : '';
+export function cleanEvent(e) {
+  let link = text(e?.link, 300); if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
+  try { link = link && new URL(link).href; } catch { link = ''; }
+  return { name: text(e?.name, 120), date: day(e?.date), start: clock(e?.start), end: clock(e?.start) && clock(e?.end), place: text(e?.place, 200), link };
+}
+const say = t => { const [h, m] = t.split(':').map(Number); return h === 12 && !m ? '12 noon' : `${h % 12 || 12}${m ? '.' + String(m).padStart(2, '0') : ''}${h < 12 ? 'am' : 'pm'}`; };
+export const when = e => `${new Date(e.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(',', '')}${e.start ? `, ${say(e.start)}${e.end ? ` to ${say(e.end)}` : ''}` : ''}`;
+
+const within = (v, lo, hi, or) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or;
+const from = (values, v) => values.includes(v) ? v : values[0];
+const ink = (v, or) => INKS.includes(v) ? v : colour(v, or);
+export function cleanInvite(raw, { org, size, allowed }) {
+  const ok = new Set(allowed.filter(isId)), event = cleanEvent(raw?.event);
+  const elements = (Array.isArray(raw?.elements) ? raw.elements : []).slice(0, 60).map(r => ({
+    kind: KINDS.includes(r?.kind) ? r.kind : 'none',
+    x: within(r?.x, -1000, 2000, 0), y: within(r?.y, -1000, 3000, 0), w: within(r?.w, 1, 3000, 1), h: within(r?.h, 1, 3000, 1), rotate: within(r?.rotate, -360, 360, 0),
+    colour: ink(r?.colour, r?.kind === 'text' ? 'dark' : 'highlight'), opacity: within(r?.opacity, 0, 1, 1), radius: within(r?.radius, 0, 1500, 0),
+    text: (typeof r?.text === 'string' ? r.text : '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, 600), size: within(r?.size, 16, 600, 44), weight: from(WEIGHTS, r?.weight), font: from(['same', ...FONTS], r?.font),
+    align: from(['left', 'center', 'right'], r?.align), valign: from(['top', 'middle', 'bottom'], r?.valign), svg: drawing(r?.svg), photo: ok.has(r?.photo) ? r.photo : '', fit: from(['cover', 'contain'], r?.fit),
+  })).filter(e => ({ text: e.text, picture: e.svg, photo: e.photo, code: event.link, box: true, circle: true })[e.kind]);
+  if (!event.name || !event.date || !elements.some(e => e.kind === 'text')) throw new Error('not an invite');
+  return { org: text(org, 80), size: SIZES[size] ? size : 'poster', event, summary: text(raw.summary, 400), brand: colour(raw.brand, '#4b2e83'), accent: colour(raw.accent, '#c8452f'), highlight: colour(raw.highlight, '#ffd166'),
+    font: FONTS.includes(raw.font) ? raw.font : 'rounded', background: ink(raw.background, 'main'), elements };
+}
+
+// Things a person should look at before sending it out. A wrong date on an invite is worse than a plain one.
+const plain = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export function inviteChecks(spec, told) {
+  const e = spec.event, words = spec.elements.filter(x => x.kind === 'text').map(x => x.text).join('\n'), p = ` ${plain(words)} `, out = [];
+  const [weekday, dom, month] = when(e).replace(',', '').split(' ').map(w => w.toLowerCase());
+  if (!plain(e.name).split(' ').filter(w => w.length > 3).every(w => p.includes(w))) out.push('The event’s name doesn’t seem to be on the invite in full.');
+  if (!new RegExp(` ${dom}(st|nd|rd|th)? `).test(p) || !p.includes(month.slice(0, 3))) out.push(`The date doesn’t seem to be on the invite. It should be ${when(e)}.`);
+  const named = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].filter(d => p.includes(` ${d} `) && !told.toLowerCase().includes(d));
+  if (named.some(d => d !== weekday)) out.push(`The day of the week looks wrong. ${dom} ${month[0].toUpperCase() + month.slice(1)} is a ${weekday[0].toUpperCase() + weekday.slice(1)}.`);
+  if (e.start && !new RegExp(` ${+e.start.slice(0, 2) % 12 || 12} ?`).test(p) && !p.includes(e.start.replace(':', ' '))) out.push('The start time doesn’t seem to be on the invite.');
+  if (!plain(e.place).split(' ').some(w => w.length > 3 && p.includes(w)) && !p.includes(plain(e.place))) out.push('The place doesn’t seem to be on the invite.');
+  const times = [e.start, e.end].filter(Boolean).flatMap(t => [...t.split(':'), String(+t.slice(0, 2) % 12 || 12)]);
+  const odd = strangers(figures(words + '\n' + spec.summary), [told, e.name, e.place, e.link, when(e), ...times].join(' '));
+  const prices = s => (s.match(/£\s?\d[\d,]*(?:\.\d+)?|\bfree\b/gi) || []).map(v => v.replace(/[\s,]/g, '').toLowerCase());
+  const price = [...new Set(prices(words + '\n' + spec.summary))].filter(v => !prices(told + ' ' + e.name).includes(v));
+  if (price.length) out.push(`Please check the price: it says ${price.join(' and ')}, which isn’t in what you told us.`);
+  if (odd.length) out.push(`Please check: ${odd.map(n => n.toLocaleString('en-GB')).join(', ')} ${odd.length > 1 ? 'are' : 'is'} on the invite but not in what you told us.`);
+  return out;
+}
+
+/* ---------- the web page that goes with an invite: the picture, the details as real text, and a calendar button ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const stamp = (e, t) => e.date.replace(/-/g, '') + (t ? `T${t.replace(':', '')}00` : '');
+const tomorrow = e => new Date(Date.parse(e.date) + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+const past = e => e.end && e.end <= e.start;                         // ends after midnight
+const until = e => !e.start ? tomorrow(e) : past(e) ? `${tomorrow(e)}T${e.end.replace(':', '')}00` : stamp(e, e.end || e.start);
+
+// Times are "floating" (no time zone), so calendars show exactly what the invite says. Right for local events people attend in person.
+export function ics({ event: e, summary }, url) {
+  const t = s => s.replace(/[\;,]/g, '\\$&').replace(/\r?\n/g, '\\n'), day = e.start ? '' : ';VALUE=DATE';
+  const fold = line => { const out = []; let cur = '', n = 0; for (const c of line) { const b = new TextEncoder().encode(c).length; if (n + b > 73) { out.push(cur); cur = ' '; n = 1; } cur += c; n += b; } return [...out, cur].join('\r\n'); };
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Comms toolkit//Invites//EN', 'BEGIN:VEVENT', `UID:${new URL(url).pathname.slice(3)}@${new URL(url).hostname}`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
+    `DTSTART${day}:${stamp(e, e.start)}`, ...(e.start && !e.end ? [] : [`DTEND${day}:${until(e)}`]), `SUMMARY:${t(e.name)}`, `LOCATION:${t(e.place)}`, `DESCRIPTION:${t([summary, e.link, url].filter(Boolean).join('\n'))}`, `URL:${url}`, 'END:VEVENT', 'END:VCALENDAR', ''].map(fold).join('\r\n');
+}
+export function invitePage({ spec, image, card }, url, origin) {
+  const e = spec.event, q = encodeURIComponent, words = spec.elements.filter(x => x.kind === 'text').map(x => x.text.replace(/\n/g, ' ')).join('. ');
+  const google = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${q(e.name)}&dates=${stamp(e, e.start)}/${until(e)}&ctz=Europe/London&location=${q(e.place)}&details=${q(`${spec.summary}\n${url}`)}`;
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(e.name)}</title>
+<meta name="description" content="${esc(`${when(e)}. ${e.place}`)}"><meta property="og:title" content="${esc(e.name)}"><meta property="og:description" content="${esc(`${when(e)}. ${e.place}`)}"><meta property="og:url" content="${esc(url)}">
+${card ? `<meta property="og:image" content="${origin}/photo/${card}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ''}
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/engine/fonts.css"><style>
+* { box-sizing: border-box; margin: 0; } body { font: 18px/1.5 ${{ modern: '"Space Grotesk"', rounded: 'Nunito', classic: 'Georgia' }[spec.font]}, system-ui, sans-serif; color: #17212b; background: #f4f5f7; }
+main { max-width: 1080px; margin: auto; padding: 24px 16px 48px; display: grid; gap: 32px; } img { display: block; width: 100%; max-height: 92vh; object-fit: contain; object-position: top; border-radius: 10px; }
+h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; } .words { display: grid; gap: 16px; align-content: start; } dt { font-weight: 700; } dd { margin: 0 0 10px; }
+.do { display: grid; gap: 10px; } .do a { display: block; padding: 13px 18px; border-radius: 10px; border: 2px solid #17212b; color: inherit; font-weight: 700; text-align: center; text-decoration: none; } .do a.first { background: #17212b; color: #fff; } a:focus-visible { outline: 3px solid #f0a500; outline-offset: 2px; }
+@media (min-width: 800px) { main { grid-template-columns: 1.1fr 1fr; padding-top: 48px; } }
+</style></head><body><main><img src="/photo/${image}" alt="${esc(`Invite: ${words}`)}"><div class="words"><h1>${esc(e.name)}</h1>${spec.summary ? `<p>${esc(spec.summary)}</p>` : ''}
+<dl><dt>When</dt><dd>${esc(when(e))}</dd><dt>Where</dt><dd>${esc(e.place)}</dd>${spec.org ? `<dt>Organised by</dt><dd>${esc(spec.org)}</dd>` : ''}</dl>
+<div class="do">${e.link ? `<a class="first" href="${esc(e.link)}">Book or find out more</a>` : ''}<a${e.link ? '' : ' class="first"'} href="${esc(url)}.ics">Add to my calendar</a><a href="${esc(google)}">Add to Google Calendar</a><a href="https://www.google.com/maps/search/?api=1&amp;query=${esc(q(e.place))}">Find it on a map</a></div></div></main></body></html>`;
+}

@@ -1,0 +1,25 @@
+name = "comms-toolkit"
+account_id = "7e01cfb7a22c58237cf50fffdf0b6a4f"   # Campaign Lab
+workers_dev = true
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# One address for the whole tool, set up once. Every group's page then lives under it, e.g. <address>/w/little-wittering-2026
+# The domain has to be on this Cloudflare account. Until then the tool uses comms-toolkit.<account>.workers.dev
+# routes = [{ pattern = "example.org.uk", custom_domain = true }]
+
+# photos and published pages; created automatically on first deploy
+[[kv_namespaces]]
+binding = "STORE"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true   # so the password check covers the tool's own pages
+
+[vars]
+MODEL = "anthropic/claude-opus-5.5"   # anthropic/claude-sonnet-5.5 is about half the price. Any OpenRouter model that takes images and structured output
+
+[observability]
+enabled = true
